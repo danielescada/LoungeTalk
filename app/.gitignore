@@ -1,0 +1,24 @@
+.fvm/
+.dart_tool/
+.flutter-plugins*
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+.idea/
+*.iml
+.DS_Store
+*.log
+*.symbols
+*.dill
+*.so
+
+/dist/
+
+# Recreated by flutter pub get from the pinned dependencies.
+/linux/flutter/generated_plugin_registrant.*
+/linux/flutter/generated_plugins.cmake
+/windows/flutter/generated_plugin_registrant.*
+/windows/flutter/generated_plugins.cmake
+/macos/Flutter/GeneratedPluginRegistrant.swift

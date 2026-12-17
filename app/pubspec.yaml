@@ -1,0 +1,47 @@
+name: lounge_talk
+description: Private, ephemeral group voice rooms hosted by a participant.
+publish_to: none
+version: 0.0.1+4
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+  ffi: ^2.2.0
+  dsrp: 0.5.5
+  cryptography: ^2.9.0
+  qr: ^4.0.1
+  zxing2: ^0.2.4
+  camera: ^0.12.0
+  file_selector: ^1.1.0
+
+  desktop_tray: ^2026.6.25
+  window_manager: ^0.5.1
+  permission_handler: ^13.1.1
+  hooks: ^2.2.0
+  code_assets: ^2.2.0
+  native_toolchain_c: ^0.19.6
+  archive: ^4.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/tray.png
+    - assets/lounge.png
+    - assets/brand.png
+    - assets/fonts/OFL.txt
+    - assets/opus-license.txt
+    - assets/miniaudio-license.txt
+    - LICENSE
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf

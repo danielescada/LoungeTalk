@@ -1,0 +1,15 @@
+# Arquivos locais separados para revisão e pacotes de distribuição
+/TO DELETE/
+/dist/
+/releases/
+*.log
+.DS_Store
+
+# Chaves de assinatura e configurações privadas
+/signing/
+*.p12
+*.keystore
+*.jks
+*.idsig
+local.properties
+key.properties

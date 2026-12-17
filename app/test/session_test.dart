@@ -1,0 +1,106 @@
+import 'dart:io';
+import 'dart:ffi';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lounge_talk/src/session.dart';
+import 'package:lounge_talk/src/audio/voice.dart';
+import 'package:lounge_talk/src/network/address.dart';
+import 'package:lounge_talk/src/network/lounge.dart';
+
+Future<void> until(bool Function() ready) async {
+  for (var i = 0; i < 500 && !ready(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+  expect(ready(), isTrue);
+}
+
+void main() {
+  test(
+    'two app workers connect, control devices, release and reopen the port',
+    () async {
+      final a = Session(virtual: true), b = Session(virtual: true);
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+      Future<void> start() => a.start(
+        room: 'Lago',
+        name: 'A',
+        password: 'Muito secreta',
+        create: true,
+        startMuted: false,
+      );
+      await start();
+      await until(() => !a.connecting);
+      expect(a.error, isNull);
+      expect(a.muted, isFalse);
+      await b.start(
+        room: 'Lago',
+        name: 'B',
+        password: 'Muito secreta',
+        create: false,
+        startMuted: true,
+        destination: Destination(InternetAddress.loopbackIPv4),
+      );
+      await until(() => !b.connecting);
+      expect(b.error, isNull);
+      await until(() => a.members.length == 2);
+      expect(b.members.first.muted, isFalse);
+      await b.toggleMic();
+      await until(() => !a.members.last.muted);
+      a.volume(b.me, .45);
+      a.silence(b.me);
+      expect(a.levels[b.me], 0);
+      a.silence(b.me);
+      expect(a.levels[b.me], .45);
+      await a.leave();
+      await until(() => b.error == Failure.closed);
+      expect(a.levels, isEmpty);
+      expect(b.active, isFalse);
+      await start();
+      await until(() => a.active);
+      await a.leave();
+    },
+  );
+  for (final quality in Quality.values) {
+    test(
+      'Opus ${quality.name}: PCM, reordered frames, loss concealment and DTX',
+      () {
+        final enc = Encoder(quality);
+        final track = VoiceTrack();
+        final pcm = calloc<Float>(frameSize);
+        final rng = Random(13);
+        final packets = <Uint8List>[];
+        for (var i = 0; i < 50; i++) {
+          for (var j = 0; j < frameSize; j++) {
+            pcm[j] = (rng.nextDouble() - .5) * .25;
+          }
+          packets.add(Uint8List.fromList(enc.encode(pcm)!));
+        }
+        track.push(1, packets[1]);
+        track.push(0, packets[0]);
+        track.push(2, packets[2]);
+        final out = Float32List(frameSize);
+        for (var i = 0; i < 5; i++) {
+          track.mix(out);
+        }
+        expect(out.any((e) => e.abs() > .001), isTrue);
+        expect(out.every((e) => e.isFinite), isTrue);
+        for (var i = 3; i < 50; i++) {
+          track.push(i, packets[i]);
+        }
+        expect(track.buffered, lessThanOrEqualTo(6));
+        pcm.asTypedList(frameSize).fillRange(0, frameSize, 0);
+        var quiet = 0;
+        for (var i = 0; i < 100; i++) {
+          if (enc.encode(pcm) == null) quiet++;
+        }
+        expect(quiet, greaterThan(50));
+        enc.dispose();
+        track.dispose();
+        calloc.free(pcm);
+      },
+    );
+  }
+}
