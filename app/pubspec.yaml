@@ -1,7 +1,7 @@
 name: lounge_talk
 description: Private, ephemeral group voice rooms hosted by a participant.
 publish_to: none
-version: 0.0.1+4
+version: 0.0.2+5
 
 environment:
   sdk: ^3.14.3

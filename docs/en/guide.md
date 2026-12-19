@@ -1,0 +1,47 @@
+# Using LoungeTalk
+
+[Home](../../README.en.md) · [Português](../pt-BR/uso.md)
+
+## Install
+
+Download the file for your device from the [0.0.2 release page](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2).
+
+- **Linux x86_64** — allow the AppImage to run as a program in its file properties, then open it. If FUSE cannot mount it, open a terminal in the download folder and run `./LoungeTalk-0.0.2-Linux-x86_64.AppImage --appimage-extract-and-run`.
+- **Android 7 or later** — open the universal APK. This release uses the same signing key as the previous public release. You may need to uninstall development builds signed with a different key.
+
+To check a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt` on the release page. You can also [build from source](build.md).
+
+## Host a room
+
+1. Select **Create Lounge**. Enter a room name and password or use the dice buttons. A nickname is optional.
+2. Keep the password somewhere safe before opening the room. **Copy password** appears when you use the generator. You cannot retrieve the password from inside the room.
+3. Select **Open Lounge**, then **Invite**. The QR code and text contain the same information. Send the password separately.
+
+| Where are the guests? | Option | What to share |
+| --- | --- | --- |
+| Same network with discovery enabled | **Local, no IP** | The room name or local invite. |
+| Another network, iPhone or iPad | **With IP** | An invite containing a host address the guests can reach. |
+| Same Wi-Fi, discovery failed | **With IP** | An invite with the host's local IP, if the network allows devices to communicate. |
+
+## Join
+
+Select **Join**. Paste the invite in the room name field or select the QR scanner. Open a PNG or JPEG image, or use the camera on mobile. Review the room and address, enter the password, and select **Join Lounge**. Scanning a code only fills in the form.
+
+<img src="../screenshots/en/mobile.png" width="280" alt="Narrow room layout with microphone and volume controls">
+
+## During a call
+
+- **Mute** turns off your microphone. **Mute for me** and each person's volume slider affect only what you hear.
+- Use the gear icon to select the microphone, output, volume, and voice quality. Start with **Balanced**. Try **Economy** on a poor connection. Headphones help prevent echo.
+- On desktops with a system tray, closing the window keeps the call running. Without a tray, closing the window quits the app. Android shows a notification during background calls.
+- **Leave** disconnects you. If you're hosting, **End Lounge** ends the call for everyone.
+
+## Trouble connecting?
+
+**On the same network**, check local network permissions and try the host's local IP. Guest Wi-Fi networks may isolate devices.
+
+**Over the internet**, the host needs inbound UDP on port 42850. Use a reachable global IPv6 address or a public IPv4 address with port forwarding where needed. The private address shown by the app usually works only on the local network. LoungeTalk does not contact an external service to find your public IP or change your router settings.
+
+If your ISP uses carrier-grade NAT and you have no reachable address, ask another participant to host. Generate a new invite if your IP changes.
+
+[Security and privacy](../../SECURITY.md#security-and-privacy) · [Networking and audio](architecture.md)

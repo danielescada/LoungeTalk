@@ -67,7 +67,7 @@ jobs:
           cmp LICENSE app/LICENSE
           mkdir dist
           git archive -o dist/LoungeTalk-source.zip HEAD
-          cp LICENSE README.md SECURITY.md dist/
+          cp LICENSE README.md README.en.md SECURITY.md dist/
           cp -R docs dist/
           case "${{ matrix.target }}" in
             linux) tar -czf dist/linux-x64.tar.gz -C app/build/linux/x64/release bundle ;;

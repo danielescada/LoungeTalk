@@ -1,0 +1,47 @@
+# Como usar o LoungeTalk
+
+[Início](../../README.md) · [English](../en/guide.md)
+
+## Instalar
+
+Baixe o arquivo do seu sistema na [página da versão 0.0.2](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2).
+
+- **Linux x86_64** — permita a execução do AppImage nas propriedades do arquivo e abra-o. Se a montagem por FUSE falhar, abra um terminal na pasta do download e execute `./LoungeTalk-0.0.2-Linux-x86_64.AppImage --appimage-extract-and-run`.
+- **Android 7 ou posterior** — abra o APK universal. A versão pública anterior e esta têm a mesma assinatura. Uma cópia de desenvolvimento assinada com outra chave pode precisar ser desinstalada.
+
+Para conferir o download, compare o SHA-256 do arquivo com o valor em `SHA256SUMS.txt` na mesma página. Também há [instruções para compilar](desenvolvimento.md) o projeto.
+
+## Abrir a sala e convidar
+
+1. Em **Criar Lounge**, digite o nome e a senha ou clique nos ícones de dado. Escolha um apelido se quiser.
+2. Guarde a senha antes de abrir. O botão **Copiar senha** aparece quando você usa o gerador. O app não exibe a senha dentro da sala.
+3. Clique em **Abrir Lounge** e depois em **Convidar**. O QR e o convite em texto contêm os mesmos dados. Envie a senha à parte.
+
+| Onde estão os convidados? | Opção | O que compartilhar |
+| --- | --- | --- |
+| Na mesma rede, com descoberta permitida | **Local sem IP** | O nome da sala ou o convite local. |
+| Em outra rede, no iPhone ou no iPad | **Com IP** | O convite com um endereço do anfitrião acessível aos convidados. |
+| No mesmo Wi-Fi, mas a busca falhou | **Com IP** | O convite com o IP local do anfitrião, se a rede permitir comunicação entre aparelhos. |
+
+## Entrar
+
+Selecione **Entrar**. Cole o convite no campo do nome ou toque no leitor de QR. Você pode abrir uma imagem PNG ou JPEG ou usar a câmera no celular. Confira o nome e o endereço, digite a senha e clique em **Entrar no Lounge**. A leitura do QR apenas preenche o formulário.
+
+<img src="../screenshots/pt-BR/mobile.png" width="280" alt="Sala em tela estreita com controles de volume e microfone">
+
+## Durante a conversa
+
+- **Silenciar** desliga o seu microfone. **Silenciar para mim** e o volume ao lado de cada pessoa afetam apenas o que você ouve.
+- Na engrenagem, selecione o microfone, a saída, os volumes e a qualidade da voz. Comece com **Equilibrada**. Se a conexão oscilar, experimente **Econômica**. Fones ajudam a reduzir o eco.
+- No desktop com bandeja disponível, fechar a janela mantém a sala ativa. Sem bandeja, fechar a janela encerra o app. No Android, uma notificação indica a chamada em segundo plano.
+- **Sair** desconecta você. Se você hospeda, **Encerrar Lounge** encerra a conversa para todos.
+
+## Quando a conexão falhar
+
+**Na rede local**, confira as permissões e tente o IP local. Redes de visitantes podem isolar os aparelhos.
+
+**Pela internet**, o anfitrião precisa receber UDP na porta 42850. Use um IPv6 global alcançável ou um IPv4 público com o encaminhamento necessário no roteador. O endereço privado exibido no app geralmente só funciona na rede local. O LoungeTalk não consulta serviços externos para descobrir seu IP público nem abre o roteador automaticamente.
+
+Se a operadora usar CGNAT e não houver um endereço acessível, outra pessoa pode hospedar. Se o endereço mudar, gere um novo convite.
+
+[Segurança e privacidade](../../SECURITY.md) · [Funcionamento da rede e do áudio](arquitetura.md)

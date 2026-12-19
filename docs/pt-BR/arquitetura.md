@@ -1,15 +1,17 @@
 # Como funciona o LoungeTalk
 
+[Início](../../README.md) · [English](../en/architecture.md)
+
 ## Responsabilidades
 
 | Área | Arquivos | Função |
 | --- | --- | --- |
-| Interface | [main.dart](../app/lib/main.dart), [ui](../app/lib/src/ui), [strings.dart](../app/lib/src/strings.dart) | Navegação, acessibilidade, idiomas e controles Material. |
-| Ciclo da sessão | [session.dart](../app/lib/src/session.dart), [desktop.dart](../app/lib/src/desktop.dart) | Permissões, execução em isolate, desligamento e bandeja. |
-| Rede | [address.dart](../app/lib/src/network/address.dart), [lounge.dart](../app/lib/src/network/lounge.dart) | Convites, sockets UDP, participantes, controle e distribuição de voz. |
-| Convites | [invite.dart](../app/lib/src/network/invite.dart), [qr.dart](../app/lib/src/ui/qr.dart), [reader.dart](../app/lib/src/ui/reader.dart) | Sorteio local, validação de convites, leitura e apresentação do QR. |
-| Proteção | [secure.dart](../app/lib/src/network/secure.dart) | Autenticação, derivação de chaves, criptografia e rejeição de repetições. |
-| Áudio | [voice.dart](../app/lib/src/audio/voice.dart), [native.dart](../app/lib/src/audio/native.dart), [audio.c](../app/native/audio.c) | Captura, codec, fila de reprodução e mistura local. |
+| Interface | [main.dart](../../app/lib/main.dart), [ui](../../app/lib/src/ui), [strings.dart](../../app/lib/src/strings.dart) | Navegação, acessibilidade, idiomas e controles Material. |
+| Ciclo da sessão | [session.dart](../../app/lib/src/session.dart), [desktop.dart](../../app/lib/src/desktop.dart) | Permissões, execução em isolate, desligamento e bandeja. |
+| Rede | [address.dart](../../app/lib/src/network/address.dart), [lounge.dart](../../app/lib/src/network/lounge.dart) | Convites, sockets UDP, participantes, controle e distribuição de voz. |
+| Convites | [invite.dart](../../app/lib/src/network/invite.dart), [qr.dart](../../app/lib/src/ui/qr.dart), [reader.dart](../../app/lib/src/ui/reader.dart) | Sorteio local, validação de convites, leitura e apresentação do QR. |
+| Proteção | [secure.dart](../../app/lib/src/network/secure.dart) | Autenticação, derivação de chaves, criptografia e rejeição de repetições. |
+| Áudio | [voice.dart](../../app/lib/src/audio/voice.dart), [native.dart](../../app/lib/src/audio/native.dart), [audio.c](../../app/native/audio.c) | Captura, codec, fila de reprodução e mistura local. |
 
 A interface e a lógica de rede e de áudio são compartilhadas em Dart. Uma ponte C liga o Dart ao miniaudio e ao Opus. Os projetos dos sistemas operacionais contêm os inicializadores do Flutter e pequenas integrações específicas, como o serviço de chamada do Android e a solicitação do microfone no macOS.
 
@@ -41,6 +43,9 @@ Isso concentra o custo de envio em quem hospeda. Com N pessoas, uma fala do anfi
 
 ## Protocolo de aplicação v1
 
+<details>
+<summary>Ver a negociação de chaves e os formatos de pacote</summary>
+
 O formato é específico do LoungeTalk. Não há compatibilidade com clientes Discord, Mumble ou TeamSpeak. Os inteiros de vários bytes usam a ordem de rede. O receptor descarta datagramas com mais de 1.200 bytes e prefixos desconhecidos.
 
 1. Ao hospedar, o app abre UDP 42850 em IPv4 e IPv6 quando disponíveis. Calcula o verificador da sala com um sal novo. O convidado usa uma porta local efêmera.
@@ -69,6 +74,16 @@ O formato é específico do LoungeTalk. Não há compatibilidade com clientes Di
 
 Nomes de sala aceitam até 96 bytes UTF-8 e apelidos até 64. A sessão não distribui IPs dos convidados entre si. A identidade local usa ID 0 para o anfitrião. Apelidos não são verificados e podem coincidir.
 
+</details>
+
+## Proteções do protocolo
+
+- O app usa [dsrp](https://pub.dev/packages/dsrp) para SRP-6a com SHA-256 e parâmetros locais fixos do grupo de 3.072 bits do [apêndice A da RFC 5054](https://www.rfc-editor.org/rfc/rfc5054#appendix-A). O cliente e o anfitrião não aceitam grupo, gerador ou parâmetros de custo enviados pela outra ponta. O protocolo do LoungeTalk não é TLS-SRP.
+- O nome do Lounge entra na identidade de autenticação. A derivação usa [Argon2id](https://www.rfc-editor.org/rfc/rfc9106) com 19.456 KiB, duas iterações, paralelismo 1 e sal de 32 bytes por sala. As provas são verificadas nos dois sentidos. Nomes, senha e apelidos não são enviados nos pedidos de descoberta ou autenticação.
+- A chave da sessão alimenta [HKDF-SHA-256](https://www.rfc-editor.org/rfc/rfc5869) com identificadores de direção diferentes. Os registros de áudio e controle usam [ChaCha20-Poly1305](https://www.rfc-editor.org/rfc/rfc8439) do pacote [cryptography](https://pub.dev/packages/cryptography). Há contadores monotônicos por chave e uma janela de 63 posições contra repetições. Uma etiqueta inválida não avança a janela.
+- O anfitrião usa o canal autenticado para determinar quem enviou a voz. Não confia no ID sugerido pelo convidado. O tamanho dos pacotes, a fila de áudio, o número de admissões e os pedidos pendentes têm limites. Esses limites não impedem saturação da rede ou negação de serviço.
+- As [especificações do protocolo](arquitetura.md) e os [testes](../../app/test/) descrevem a implementação. Entre os testes há alteração de bytes, repetição, senha incorreta e inspeção dos pacotes de uma sessão sintética. O resultado desses testes não equivale a uma prova de segurança.
+
 ## Caminho de áudio
 
 O miniaudio converte o dispositivo para mono, ponto flutuante, 24 kHz. O callback nativo move amostras entre o dispositivo e dois buffers circulares de produtor e consumidor únicos. A capacidade de cada buffer é de seis quadros de 20 ms. O callback não aloca, não chama Dart e não faz operações de rede.
@@ -79,7 +94,7 @@ Cada pessoa tem um decodificador e uma fila local de até seis pacotes. A espera
 
 ## Medição de banda
 
-O [teste de banda](../app/test/bandwidth_test.dart) processa 500 quadros de ruído pseudoaleatório com semente fixa e, em seguida, 500 quadros zerados. Ele conta os bytes produzidos pelo codec e pelo cifrador e soma 28 bytes de IPv4 e UDP por pacote. Cada etapa representa dez segundos de áudio. Os resultados abaixo são da compilação de teste em Linux x64, em quilobits por segundo por fluxo.
+O [teste de banda](../../app/test/bandwidth_test.dart) processa 500 quadros de ruído pseudoaleatório com semente fixa e, em seguida, 500 quadros zerados. Ele conta os bytes produzidos pelo codec e pelo cifrador e soma 28 bytes de IPv4 e UDP por pacote. Cada etapa representa dez segundos de áudio. Os resultados abaixo são da compilação de teste em Linux x64, em quilobits por segundo por fluxo.
 
 | Modo | Alvo do Opus | Ruído sintético | Silêncio após o ruído |
 | --- | ---: | ---: | ---: |

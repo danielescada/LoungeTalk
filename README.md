@@ -1,31 +1,32 @@
 # LoungeTalk
 
-Salas de voz para **até oito pessoas**, sem contas ou servidor central. Crie um Lounge no seu aparelho, envie o convite aos amigos e converse enquanto joga ou navega. Quando o anfitrião encerra a sala, a sessão termina para todos.
+**Português** · [English](README.en.md)
 
-[Baixar para Linux e Android](https://github.com/danielescada/LoungeTalk/releases/latest) · [Guia de uso](docs/uso.md) · [Compilar e testar](docs/desenvolvimento.md)
+Converse por voz com **até oito pessoas** enquanto joga, estuda ou navega. Quem abre o Lounge hospeda a conversa no próprio aparelho. Ninguém precisa criar uma conta. Quando o anfitrião encerra a sala, a chamada termina para todos.
+
+**[Baixar a v0.0.2](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2)** · [Linux x86_64](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Linux-x86_64.AppImage) · [Android](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Android-universal.apk)
 
 <picture>
-  <source media="(max-width: 600px)" srcset="docs/imagens/celular.png">
-  <img src="docs/imagens/inicio.png" alt="Criação de um Lounge com os botões para gerar nome e senha" width="840">
+  <source media="(max-width: 600px)" srcset="docs/screenshots/pt-BR/mobile.png">
+  <img src="docs/screenshots/pt-BR/room.png" alt="Sala Noite de jogos com quatro participantes, um microfone desligado e volumes individuais" width="820">
 </picture>
 
-## Na conversa
+## Como conversar
 
-- Convites por QR ou texto, com descoberta na rede local ou conexão direta por IP.
-- Áudio Opus com três níveis de qualidade, seleção de microfone e saída de som.
-- Comece no mudo, silencie alguém só para você ou ajuste o volume de cada voz.
-- Minimize para a bandeja no desktop. Escolha entre sete idiomas e os temas claro, escuro e OLED.
+1. Em **Criar Lounge**, escolha um nome e uma senha. Clique no ícone de dado para gerar 32 letras e números aleatórios. Guarde a senha e clique em **Abrir Lounge**.
+2. Em **Convidar**, escolha **Local sem IP** na mesma rede ou **Com IP** pela internet. Mostre o QR ou copie o texto. Envie a senha separadamente.
+3. Quem recebe escolhe **Entrar**, lê o QR ou cola o convite, confere o destino e digita a senha.
 
-| Participantes e volume | Convite por QR |
+| Criar a sala | Convidar amigos |
 | --- | --- |
-| ![Sala com quatro participantes e controles individuais](docs/imagens/sala.png) | ![Convite local com QR e opção de copiar o texto](docs/imagens/convite.png) |
+| ![Nome, senha e apelido na tela de criação](docs/screenshots/pt-BR/start.png) | ![QR de um convite local e botão para copiar o texto](docs/screenshots/pt-BR/invite.png) |
 
-## Segurança e privacidade
+Durante a conversa, ajuste o volume de cada voz, silencie alguém só para você ou desligue seu microfone. Há três níveis de qualidade de áudio, sete idiomas e temas claro, escuro e OLED. No desktop, você pode manter a chamada na bandeja do sistema.
 
-- **Acesso por senha.** Gere uma senha aleatória de 32 caracteres e envie-a separadamente. O convite não inclui a senha.
-- **Áudio cifrado.** Cada convidado se conecta ao anfitrião, que decifra o áudio e o cifra novamente para os demais. A conexão direta revela os IPs entre o anfitrião e cada convidado.
-- **Sem histórico.** O app não grava as conversas, não salva senhas e não envia telemetria. Convites salvos ou copiados ficam sob seu controle.
+## Privacidade
 
-Pela internet, o anfitrião precisa receber conexões em **UDP 42850**. Use o Lounge com pessoas de confiança. A implementação ainda não passou por auditoria independente.
+Cada convidado se conecta diretamente ao anfitrião por um canal cifrado. O anfitrião ouve e redistribui o áudio. Os dois lados veem o IP usado na conexão. Pela internet, o anfitrião precisa receber tráfego **UDP na porta 42850**.
 
-[Modelo de segurança](SECURITY.md) · [Arquitetura](docs/arquitetura.md) · [Licença AGPLv3](LICENSE)
+O app não grava as conversas, não mantém histórico e não envia telemetria. Use senhas exclusivas e convide pessoas de confiança. O protocolo ainda não passou por auditoria independente.
+
+[Guia de uso](docs/pt-BR/uso.md) · [Segurança](SECURITY.md) · [Compilação](docs/pt-BR/desenvolvimento.md) · [Arquitetura](docs/pt-BR/arquitetura.md) · [AGPLv3](LICENSE)

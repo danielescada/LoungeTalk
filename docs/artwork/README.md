@@ -1,6 +1,8 @@
 # Identidade visual
 
-A ilustração [lounge.png](../app/assets/lounge.png) foi criada para o LoungeTalk com a ferramenta integrada imagegen. O desenho vetorial da [marca](../app/assets/mark.svg) usa azul suave. O [ícone da bandeja](../app/assets/tray.svg) tem contorno preto e preenchimento branco para funcionar sobre painéis claros e escuros.
+A ilustração [lounge.png](../../app/assets/lounge.png) foi criada para o LoungeTalk com a ferramenta integrada imagegen. O desenho vetorial da [marca](../../app/assets/mark.svg) usa azul suave. O [ícone da bandeja](tray.svg) tem contorno preto e preenchimento branco para funcionar sobre painéis claros e escuros.
+
+The [lounge illustration](../../app/assets/lounge.png) was created for LoungeTalk using the built-in image generator. The [logo](../../app/assets/mark.svg) and [tray icon](tray.svg) are available as SVG files.
 
 ## Prompt da ilustração
 
