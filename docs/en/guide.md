@@ -46,6 +46,12 @@ If your ISP uses carrier-grade NAT and you have no reachable address, ask anothe
 
 [Security and privacy](../../SECURITY.md#security-and-privacy) · [Networking and audio](architecture.md)
 
+## One-time invites and room lock since 0.0.5
+
+Open **Invite**, choose an address and enable **One-time invite**. Share the QR or text privately. Both grant the same single entry for up to ten minutes. The guest reviews the destination and joins without the shared password. Editing the destination or room name clears the credential.
+
+Generate a new invite for each guest. Closing the dialog keeps issued invites valid. Up to eight can be outstanding. The padlock blocks new entries and revokes all unused one-time invites. Unlocking enables the original password again. Existing participants can reconnect while locked.
+
 ## Reconnecting since 0.0.4
 
 If the connection drops, leave the app open. It tries the same host for up to 30 seconds. Your previous microphone state applies when audio resumes. You can mute or leave while waiting. If the host closes the room or changes address, ask for a fresh invitation.

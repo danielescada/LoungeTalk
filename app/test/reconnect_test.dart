@@ -75,6 +75,7 @@ void main() {
       });
       final guest = await open(port: proxy.port);
       final id = guest.myId, initial = logins;
+      host.setLocked(true);
       blocked = true;
       await waitFor(() => guest.reconnecting && host.unstable.contains(id));
       guest.sendVoice(1, Uint8List(8));

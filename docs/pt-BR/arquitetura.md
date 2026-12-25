@@ -65,6 +65,8 @@ O formato é específico do LoungeTalk. Não há compatibilidade com clientes Di
 | 5 | Recusa genérica |
 | 6 | Conteúdo cifrado |
 | 7 | Verificação cifrada de mudança de rota |
+| 8 | Pedido de uso único com seletor de 16 caracteres |
+| 9–10 | Avisos de bloqueio e convite indisponível |
 
 | Tipo interno cifrado | Dados depois do tipo de 1 byte |
 | --- | --- |
@@ -74,12 +76,17 @@ O formato é específico do LoungeTalk. Não há compatibilidade com clientes Di
 | 4 | Saída ou encerramento |
 | 5 | Sala cheia |
 | 6–8 | Pedido de retomada, desafio e resposta de 16 bytes |
+| 9 | Convite indisponível na admissão |
 
 O convidado em reconexão mantém o destino original e envia apenas controles. Se a origem UDP mudar, o anfitrião verifica o pedido cifrado com as chaves ativas das conexões instáveis. O novo endereço precisa responder a um desafio aleatório cifrado em até cinco segundos. Os contadores, a janela de recepção, a vaga e o identificador permanecem os mesmos. A lista usa o segundo bit do estado de cada pessoa para indicar instabilidade. A retomada não usa a senha nem redescobre o Lounge.
 
 Nomes de sala aceitam até 96 bytes UTF-8 e apelidos até 64. A sessão não distribui IPs dos convidados entre si. A identidade local usa ID 0 para o anfitrião. Apelidos não são verificados e podem coincidir.
 
 </details>
+
+## Admissão desde a 0.0.5
+
+O convite opcional acrescenta ao texto e ao QR um fragmento com seletor público e segredo aleatório de 32 caracteres. Apenas o seletor ocupa parte do preenchimento do pedido de descoberta. O segredo usa a mesma autenticação SRP do convite comum com um verificador independente. O anfitrião calcula esse verificador fora do processamento de áudio. O primeiro estado válido com vaga disponível consome o verificador antes de atribuir um ID, sem operação assíncrona entre esses passos. A validade é verificada também na admissão. Trancar remove os verificadores temporários e negociações incompletas. O verificador da sala permanece em memória até o encerramento.
 
 ## Proteções do protocolo
 

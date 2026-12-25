@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -9,6 +10,7 @@ import 'package:flutter/foundation.dart' show listEquals, setEquals;
 
 import 'address.dart';
 import 'secure.dart';
+import 'invite.dart';
 
 typedef Member = ({int id, String name, bool muted});
 typedef Endpoint = (InternetAddress, int);
@@ -16,6 +18,8 @@ typedef FrameHandler = void Function(int id, int frame, Uint8List opus);
 
 enum Failure {
   unavailable,
+  locked,
+  ticket,
   password,
   full,
   timeout,
@@ -33,7 +37,11 @@ const _hello = 1,
     _accept = 4,
     _reject = 5,
     _sealed = 6,
-    _path = 7;
+    _path = 7,
+    _ticketHello = 8,
+    _locked = 9,
+    _spent = 10;
+const _noTicket = 9;
 const _probe = 6, _verifyPath = 7, _confirmPath = 8;
 const _status = 1, _roster = 2, _audio = 3, _leave = 4, _full = 5;
 const _prefix = [0x4c, 0x54, 1];
@@ -41,7 +49,8 @@ const _handshakeHeader = 16; // magic, kind, 12-byte guest token
 const _helloLength = _handshakeHeader + 416;
 
 class _Attempt {
-  _Attempt(this.token, this.since);
+  _Attempt(this.token, this.since, this.ticket);
+  final String? ticket;
   final Uint8List token;
   final int since;
   ChallengeState? challenge;
@@ -50,7 +59,8 @@ class _Attempt {
 }
 
 class _Peer {
-  _Peer(this.link, this.lastSeen);
+  _Peer(this.link, this.lastSeen, [this.ticket]);
+  String? ticket;
   final SecureLink link;
   Member? member;
   int lastSeen;
@@ -61,6 +71,10 @@ class _Peer {
   int frames = 0;
   int lastRefill = 0;
 }
+
+// Avoid blocking the live call during Argon2id. Capture only these strings.
+Future<RoomSecret> _verifier(String room, String password) =>
+    Isolate.run(() => RoomSecret.create(room, password));
 
 /// One UDP port per host. A guest sends one encoded copy, and the host
 /// re-encrypts it for the other members without re-encoding it.
@@ -83,6 +97,85 @@ class Lounge {
   final _pending = <Endpoint, _Attempt>{};
   final _peers = <Endpoint, _Peer>{};
   RoomSecret? _secret;
+  late final String _room;
+  bool _lockedRoom = false, _issuing = false;
+  bool get locked => _lockedRoom;
+  Set<String> get pendingTickets => _tickets.keys.toSet();
+  int _generation = 0;
+  final _tickets = <String, ({RoomSecret verifier, int expires})>{};
+
+  void setLocked(bool value) {
+    if (!host || _closed || value == locked) return;
+    _lockedRoom = value;
+    if (value) {
+      _revokeAll();
+      _pending.clear();
+      for (final from in _peers.keys.toList()) {
+        if (_peers[from]!.member == null) _drop(from);
+      }
+    }
+    _onChanged();
+  }
+
+  Future<Ticket?> issueTicket({
+    Duration lifetime = const Duration(minutes: 10),
+  }) async {
+    if (lifetime <= Duration.zero || lifetime > const Duration(minutes: 10)) {
+      return null;
+    }
+    if (!host || _closed || locked || _secret == null || _issuing) return null;
+    _expireTickets();
+    if (_tickets.length >= capacity) return null;
+    _issuing = true;
+    final generation = _generation;
+    try {
+      final ticket = Ticket.generate();
+      final secret = await _verifier(_room, ticket.secret);
+      if (_closed ||
+          locked ||
+          generation != _generation ||
+          _tickets.containsKey(ticket.id)) {
+        secret.dispose();
+        return null;
+      }
+      _tickets[ticket.id] = (
+        verifier: secret,
+        expires: _clock.elapsedMilliseconds + lifetime.inMilliseconds,
+      );
+      _onChanged();
+      return ticket;
+    } finally {
+      _issuing = false;
+    }
+  }
+
+  void _revokeAll() {
+    _generation++;
+    for (final value in _tickets.values) {
+      value.verifier.dispose();
+    }
+    _tickets.clear();
+  }
+
+  void _expireTickets() {
+    final now = _clock.elapsedMilliseconds;
+    final count = _tickets.length;
+    _tickets.removeWhere((_, ticket) {
+      if (now < ticket.expires) return false;
+      ticket.verifier.dispose();
+      return true;
+    });
+    if (_tickets.length != count) _onChanged();
+  }
+
+  // No await between checking the ticket and assigning a member ID.
+  bool _redeem(String id) {
+    final ticket = _tickets.remove(id);
+    if (ticket == null) return false;
+    ticket.verifier.dispose();
+    return _clock.elapsedMilliseconds < ticket.expires;
+  }
+
   Timer? _timer;
   int _nextId = 1, _lastSweep = 0, _handshakes = 0;
   bool _closed = false;
@@ -104,6 +197,7 @@ class Lounge {
     required String password,
     required String name,
     Destination? destination,
+    Ticket? ticket,
     bool muted = false,
     required void Function() onChanged,
     required void Function(Failure) onEnd,
@@ -115,11 +209,13 @@ class Lounge {
   }) async {
     if (!validLabel(name) ||
         !validRoom(room) ||
-        password.trim().length < 8 ||
+        (ticket != null && host) ||
+        (ticket == null && password.trim().length < 8) ||
         password.length > 128) {
       throw Failure.invalid;
     }
     final lounge = Lounge._(name, host, onChanged, onEnd, onFrame, muted);
+    lounge._room = room;
     try {
       onOpening?.call(lounge);
       if (host) {
@@ -165,7 +261,7 @@ class Lounge {
         if (destination == null) {
           lounge._sockets.values.first.broadcastEnabled = true;
         }
-        await lounge._join(room, password, (
+        await lounge._join(room, ticket?.secret ?? password, ticket?.id, (
           target.ip,
           target.port,
         ), destination == null);
@@ -267,7 +363,15 @@ class Lounge {
     final type = data[3];
     final token = Uint8List.sublistView(data, 4, _handshakeHeader);
     final current = _pending[from];
-    if (type == _hello && data.length == _helloLength) {
+    if ((type == _hello || type == _ticketHello) &&
+        data.length == _helloLength) {
+      if (locked) {
+        _send(from, [..._prefix, _locked, ...token]);
+        return;
+      }
+      final ticket = type == _ticketHello
+          ? String.fromCharCodes(data, _handshakeHeader, _handshakeHeader + 16)
+          : null;
       if (current != null && listEquals(current.token, token)) {
         if (current.reply != null) _send(from, current.reply!);
         return;
@@ -281,9 +385,15 @@ class Lounge {
           (current != null && now - current.since < 2000)) {
         return;
       }
-      final attempt = _Attempt(token, now);
+      _expireTickets();
+      final secret = ticket == null ? _secret : _tickets[ticket]?.verifier;
+      if (secret == null) {
+        _send(from, [..._prefix, _spent, ...token]);
+        return;
+      }
+      final attempt = _Attempt(token, now, ticket);
       _pending[from] = attempt;
-      final challenge = await _secret!.challenge();
+      final challenge = await secret.challenge();
       if (_pending[from] != attempt) return;
       attempt.challenge = challenge;
       attempt.reply = Uint8List.fromList([
@@ -315,7 +425,7 @@ class Lounge {
           link.dispose();
           return;
         }
-        _peers[from] = _Peer(link, now);
+        _peers[from] = _Peer(link, now, current.ticket);
         current.reply = Uint8List.fromList([
           ..._prefix,
           _accept,
@@ -332,13 +442,20 @@ class Lounge {
   Future<void> _join(
     String room,
     String password,
+    String? ticket,
     Endpoint target,
     bool discover,
   ) async {
     final random = Random.secure();
     final token = List.generate(12, (_) => random.nextInt(256));
     final hello = Uint8List(_helloLength)
-      ..setAll(0, [..._prefix, _hello, ...token]);
+      ..setAll(0, [
+        ..._prefix,
+        ticket == null ? _hello : _ticketHello,
+        ...token,
+        if (ticket != null) ...ticket.codeUnits,
+      ]);
+    Failure? refused;
     final offers = <Endpoint, Uint8List>{};
     Endpoint? checking;
     Completer<Uint8List>? approval;
@@ -349,6 +466,12 @@ class Lounge {
             token,
             Uint8List.sublistView(data, 4, _handshakeHeader),
           )) {
+        return;
+      }
+      if (type == _locked || type == _spent) {
+        if (!discover) {
+          refused = type == _locked ? Failure.locked : Failure.ticket;
+        }
         return;
       }
       if (type == _challenge &&
@@ -363,9 +486,10 @@ class Lounge {
       }
     };
     final tried = <Endpoint>{};
-    var failure = Failure.timeout;
+    var failure = ticket == null ? Failure.timeout : Failure.ticket;
     for (var retry = 0; retry < 10; retry++) {
       if (_closed) throw Failure.closed;
+      if (refused != null && offers.isEmpty) throw refused!;
       if (offers.length == tried.length) {
         if (tried.isNotEmpty && (!discover || retry >= 3)) break;
         _send(target, hello);
@@ -403,7 +527,7 @@ class Lounge {
         _handshake = null;
         break;
       } on Exception {
-        failure = Failure.password;
+        failure = ticket == null ? Failure.password : Failure.ticket;
       }
     }
     if (_peers.isEmpty) throw failure;
@@ -529,6 +653,13 @@ class Lounge {
       }
       final name = utf8.decode(data.sublist(2), allowMalformed: true);
       if (!validLabel(name)) return;
+      if (peer.member == null && peer.ticket != null) {
+        if (!_redeem(peer.ticket!)) {
+          _encrypted(from, [_noTicket]);
+          return;
+        }
+        peer.ticket = null;
+      }
       final old = peer.member;
       peer.member = (
         id: old?.id ?? _allocateId(),
@@ -546,6 +677,8 @@ class Lounge {
       }
     } else if (!host && data.first == _roster) {
       _readRoster(data, peer);
+    } else if (!host && data.first == _noTicket) {
+      _end(Failure.ticket);
     } else if (!host && data.first == _full) {
       _end(Failure.full);
     }
@@ -680,6 +813,7 @@ class Lounge {
     final now = _clock.elapsedMilliseconds;
     _pending.removeWhere((_, a) => now - a.since > 15000);
     _pathChecks = 0;
+    _expireTickets();
     if (host) {
       bool changed = false;
       for (final key in _peers.keys.toList()) {
@@ -737,6 +871,7 @@ class Lounge {
     for (final peer in _peers.values) {
       peer.link.dispose();
     }
+    _revokeAll();
     _secret?.dispose();
     _secret = null;
     _peers.clear();

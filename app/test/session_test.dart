@@ -35,10 +35,18 @@ void main() {
       await until(() => !a.connecting);
       expect(a.error, isNull);
       expect(a.muted, isFalse);
+      a.lock(true);
+      await until(() => a.locked);
+      a.lock(false);
+      await until(() => !a.locked);
+      final ticket = await a.issueTicket();
+      expect(ticket, isNotNull);
+      expect(a.tickets, contains(ticket!.id));
       await b.start(
         room: 'Lago',
         name: 'B',
-        password: 'Muito secreta',
+        password: '',
+        ticket: ticket,
         create: false,
         startMuted: true,
         destination: Destination(InternetAddress.loopbackIPv4),
@@ -46,6 +54,7 @@ void main() {
       await until(() => !b.connecting);
       expect(b.error, isNull);
       await until(() => a.members.length == 2);
+      expect(a.tickets, isEmpty);
       expect(b.members.first.muted, isFalse);
       b.hold('key', true);
       await until(() => !b.muted && !a.members.last.muted);

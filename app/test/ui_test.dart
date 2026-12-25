@@ -31,9 +31,10 @@ class _JoinRecorder extends Session {
     required bool create,
     required bool startMuted,
     Destination? destination,
+    Ticket? ticket,
   }) async {
     expect(create, isFalse);
-    joins.add(Invite(room, destination));
+    joins.add(Invite(room, destination, ticket));
   }
 }
 
@@ -125,6 +126,31 @@ void main() {
       expect(s.options.quality.bitrate, 40000);
     });
   }
+  testWidgets('one-time paste needs confirmation, editing clears credential', (
+    tester,
+  ) async {
+    final s = _JoinRecorder();
+    addTearDown(s.dispose);
+    await mount(tester, s, const Size(1120, 850));
+    await tester.tap(find.text(T.join.pt));
+    await tester.pumpAndSettle();
+    final invite = Invite(
+      'Varanda',
+      Destination.parse('192.0.2.2'),
+      Ticket.generate(),
+    );
+    final field = find.byKey(const ValueKey(T.nameOrLink));
+    await tester.enterText(field, invite.text);
+    await tester.pumpAndSettle();
+    expect(find.text(T.ticketReady.pt), findsOneWidget);
+    expect(find.byKey(const ValueKey(T.password)), findsNothing);
+    expect(s.joins, isEmpty);
+    await tester.tap(find.text(T.enter.pt));
+    expect(s.joins.single.text, invite.text);
+    await tester.enterText(field, 'Different');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(T.password)), findsOneWidget);
+  });
   testWidgets('desktop form, validation, password visibility and language', (
     tester,
   ) async {

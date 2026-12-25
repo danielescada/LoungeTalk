@@ -46,6 +46,12 @@ Se a operadora usar CGNAT e não houver um endereço acessível, outra pessoa po
 
 [Segurança e privacidade](../../SECURITY.md) · [Funcionamento da rede e do áudio](arquitetura.md)
 
+## Convites de uso único e bloqueio desde a 0.0.5
+
+Em **Convidar**, escolha o endereço e ative **Convite de uso único**. Compartilhe o QR ou o texto em privado. Ambos valem para a mesma entrada por até dez minutos. Quem recebe confere o destino e entra sem a senha da sala. Mudar o destino ou o nome no formulário cancela a credencial recebida.
+
+Para convidar outra pessoa, gere outro convite. Fechar o painel mantém a validade dos convites emitidos. Há um limite de oito pendentes. O cadeado na sala impede novas entradas e cancela todos os convites de uso único pendentes. Ao destrancar, a senha original volta a permitir entradas. A reconexão de quem já entrou continua disponível.
+
 ## Reconexão desde a 0.0.4
 
 Se a conexão cair, mantenha o app aberto. Ele tenta o mesmo anfitrião por até 30 segundos. Seu microfone mantém o estado anterior quando o áudio volta. Você pode silenciar ou sair durante a espera. Se o anfitrião encerrar a sala ou mudar de endereço, peça um novo convite.

@@ -9,7 +9,9 @@ Use o LoungeTalk com pessoas de confiança. Esta é uma versão inicial e o prot
 - **Quem vê o IP.** O anfitrião e cada convidado veem o endereço usado entre eles. Convites com IP expõem o endereço a quem receber o QR ou o texto. A descoberta local envia um pedido genérico pela rede. Horários e volume de tráfego podem ser observados.
 - **O que fica.** O app não grava áudio nem guarda senhas ou histórico. A sessão libera os recursos quando termina. Arquivos exportados, histórico da área de transferência e cópias temporárias do sistema podem permanecer. Não há garantia de apagamento forense da memória.
 
-O leitor de QR funciona localmente. Confira a origem e o destino antes de entrar. Envie a senha separadamente. A câmera só abre quando solicitada.
+**Convite de uso único (0.0.5 ou posterior)** — Qualquer pessoa com o texto ou a imagem pode usar o convite até a primeira entrada ou por dez minutos. Compartilhe em privado. Trancar a sala invalida todos os convites de uso único pendentes. Destrancar permite novas entradas pela senha original. O bloqueio preserva quem já está na sala, inclusive durante a janela de reconexão.
+
+O leitor de QR funciona localmente. Confira a origem e o destino antes de entrar. Para convites comuns, envie a senha separadamente. A câmera só abre quando solicitada.
 
 [Protocolo e criptografia](docs/pt-BR/arquitetura.md) · [Testes](app/test/)
 
@@ -28,7 +30,9 @@ Use LoungeTalk with people you trust. This is an early release. The protocol has
 - **Network visibility.** The host and each guest can see the address used between them. Direct invites expose the host address to anyone who reads the QR code or text. Local discovery broadcasts a generic request. Timing and traffic volume can be observed.
 - **Retention.** LoungeTalk does not record audio, save passwords, or maintain a call history. The session releases resources when it ends. Exported files, clipboard history, and temporary operating system copies may remain. Forensic erasure of memory is not guaranteed.
 
-QR codes are read locally. Check the sender and destination before joining. Share the password separately. The camera opens only on request.
+**One-time invitations (0.0.5 and later)** — Anyone with the text or image can use it until first admission or ten minutes after generation, whichever happens first. Share privately. Locking revokes all unused one-time invitations. Unlocking allows password access again. Existing participants retain their sessions, including during the reconnection window.
+
+QR codes are read locally. Check the sender and destination before joining. For regular invites, share the password separately. The camera opens only on request.
 
 [Protocol and cryptography](docs/en/architecture.md) · [Tests](app/test/)
 

@@ -67,6 +67,8 @@ class RoomView extends StatelessWidget {
                                 child: Text(
                                   session.reconnecting
                                       ? t(T.recovering)
+                                      : session.locked
+                                      ? t(T.lockedRoom)
                                       : session.members.length == 1
                                       ? t(T.waiting)
                                       : t(T.privacy),
@@ -90,12 +92,46 @@ class RoomView extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (session.host) ...[
+                    if (session.host)
+                      IconButton(
+                        tooltip: t(session.locked ? T.unlockRoom : T.lockRoom),
+                        color: Colors.white,
+                        icon: Icon(
+                          session.locked
+                              ? Icons.lock_rounded
+                              : Icons.lock_open_rounded,
+                        ),
+                        onPressed: () async {
+                          if (session.locked) {
+                            session.lock(false);
+                            return;
+                          }
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(t(T.lockRoom)),
+                              content: Text(t(T.lockInfo)),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: Text(t(T.cancel)),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: Text(t(T.lockRoom)),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true && context.mounted) session.lock(true);
+                        },
+                      ),
+                    if (session.host && !session.locked) ...[
                       const SizedBox(width: 8),
                       FilledButton.icon(
                         onPressed: () => showDialog<void>(
                           context: context,
-                          builder: (_) => InviteDialog(session.title),
+                          builder: (_) => InviteDialog(session),
                         ),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(0, 46),

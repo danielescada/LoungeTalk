@@ -10,10 +10,12 @@ import 'package:permission_handler/permission_handler.dart';
 import 'audio/voice.dart';
 import 'network/address.dart';
 import 'network/lounge.dart';
+import 'network/invite.dart';
 
 typedef _Start = ({
   String room,
   String password,
+  Ticket? ticket,
   String name,
   bool host,
   Destination? destination,
@@ -25,11 +27,15 @@ typedef _State = ({
   int id,
   List<Member> members,
   Set<int> unstable,
+  bool locked,
+  Set<String> tickets,
   bool muted,
   Failure? warning,
 });
 typedef _Config = ({AudioOptions options, bool muted, bool deaf});
 typedef _Level = ({int id, double value});
+
+typedef _TicketReply = ({Ticket? ticket});
 
 /// A fresh worker owns the socket, device handles and codec state for exactly
 /// one call. No PCM, passwords or audio packets travel back to the UI.
@@ -57,9 +63,25 @@ class _Worker {
         _apply(config);
       case _Level gain:
         _voice?.setVolume(gain.id, gain.value);
+      case 'lock':
+        _room?.setLocked(true);
+      case 'unlock':
+        _room?.setLocked(false);
+      case 'ticket':
+        unawaited(_issue());
       case 'stop':
         _stop();
     }
+  }
+
+  Future<void> _issue() async {
+    Ticket? ticket;
+    try {
+      ticket = await _room?.issueTicket();
+    } on Exception {
+      ticket = null;
+    }
+    if (!_closed) ui.send((ticket: ticket));
   }
 
   Future<void> _start(_Start start) async {
@@ -68,6 +90,7 @@ class _Worker {
         host: start.host,
         room: start.room,
         password: start.password,
+        ticket: start.ticket,
         name: start.name,
         destination: start.destination,
         muted: true,
@@ -113,6 +136,8 @@ class _Worker {
       id: room.myId,
       members: room.members,
       unstable: room.unstable,
+      locked: room.locked,
+      tickets: room.pendingTickets,
       muted: room.muted,
       warning: _warning,
     ));
@@ -152,6 +177,27 @@ class Session extends ChangeNotifier {
   AudioOptions options = const AudioOptions();
   List<Member> members = const [];
   String title = '';
+  bool locked = false;
+  Set<String> tickets = {};
+  Completer<Ticket?>? _pendingTicket;
+
+  void lock(bool value) {
+    if (host && active) _worker?.send(value ? 'lock' : 'unlock');
+  }
+
+  Future<Ticket?> issueTicket() async {
+    if (!host ||
+        !active ||
+        locked ||
+        _pendingTicket != null ||
+        _worker == null) {
+      return null;
+    }
+    final ready = _pendingTicket = Completer<Ticket?>();
+    _worker!.send('ticket');
+    return ready.future;
+  }
+
   bool host = false, connecting = false, muted = true;
   bool get active => members.isNotEmpty;
   int me = 0;
@@ -194,6 +240,7 @@ class Session extends ChangeNotifier {
     required bool create,
     required bool startMuted,
     Destination? destination,
+    Ticket? ticket,
   }) async {
     if (active || connecting) return;
     final attempt = ++_attempt;
@@ -225,6 +272,7 @@ class Session extends ChangeNotifier {
       worker?.send((
         room: room,
         password: password,
+        ticket: ticket,
         name: name,
         host: create,
         destination: destination,
@@ -289,7 +337,13 @@ class Session extends ChangeNotifier {
 
   void _update(dynamic message) {
     switch (message) {
+      case _TicketReply reply:
+        _pendingTicket?.complete(reply.ticket);
+        _pendingTicket = null;
+        return;
       case _State state:
+        locked = state.locked;
+        tickets = state.tickets;
         me = state.id;
         unstable = state.unstable;
         muted = state.muted;
@@ -399,6 +453,10 @@ class Session extends ChangeNotifier {
   }
 
   void _clear() {
+    locked = false;
+    tickets = {};
+    _pendingTicket?.complete(null);
+    _pendingTicket = null;
     _safety?.cancel();
     _press = null;
     _micRequest++;

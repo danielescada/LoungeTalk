@@ -29,6 +29,7 @@ class _LobbyState extends State<Lobby> {
       Platform.isIOS && !const bool.fromEnvironment('IOS_BROADCAST');
   bool create = true, hidden = true, muted = false, advanced = _inviteOnly;
   bool _typingInvite = false;
+  Ticket? _ticket;
   T? problem;
   bool generated = false, copied = false;
 
@@ -60,6 +61,8 @@ class _LobbyState extends State<Lobby> {
   void _applyInvite(Invite input) {
     setState(() {
       _typingInvite = false;
+      _ticket = input.ticket;
+      if (_ticket != null) _password.clear();
       _room.text = input.room;
       _room.selection = TextSelection.collapsed(offset: input.room.length);
       _ip.text = input.destination?.address ?? '';
@@ -70,6 +73,7 @@ class _LobbyState extends State<Lobby> {
   }
 
   void _editRoom(String value) {
+    if (_ticket != null) setState(() => _ticket = null);
     final text = value.trim();
     if (!text.startsWith('lounge://')) {
       _typingInvite = false;
@@ -134,7 +138,7 @@ class _LobbyState extends State<Lobby> {
       return;
     }
     final password = _password.text;
-    if (password.trim().length < 8) {
+    if (_ticket == null && password.trim().length < 8) {
       setState(() => problem = T.minimum);
       return;
     }
@@ -143,6 +147,7 @@ class _LobbyState extends State<Lobby> {
       room: room,
       name: name,
       password: password,
+      ticket: _ticket,
       create: create,
       startMuted: muted,
       destination: destination,
@@ -172,6 +177,10 @@ class _LobbyState extends State<Lobby> {
                   : () {
                       if (selected) return;
                       setState(() {
+                        if (_ticket != null) {
+                          _password.clear();
+                          _ticket = null;
+                        }
                         create = host;
                         problem = null;
                         session.error = null;
@@ -405,6 +414,7 @@ class _LobbyState extends State<Lobby> {
                 enableSuggestions: false,
                 enableIMEPersonalizedLearning: false,
                 onChanged: (_) {
+                  if (_ticket != null) setState(() => _ticket = null);
                   if (error != null) {
                     setState(() {
                       problem = null;
@@ -420,13 +430,25 @@ class _LobbyState extends State<Lobby> {
               ),
           ],
           SizedBox(height: !create && !advanced ? 2 : 18),
-          input(
-            _password,
-            T.password,
-            T.minimum,
-            Icons.lock_outline_rounded,
-            secret: true,
-          ),
+          if (_ticket != null)
+            Row(
+              children: [
+                Expanded(child: Note(t(T.ticketReady))),
+                IconButton(
+                  tooltip: t(T.cancel),
+                  onPressed: busy ? null : () => setState(() => _ticket = null),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            )
+          else
+            input(
+              _password,
+              T.password,
+              T.minimum,
+              Icons.lock_outline_rounded,
+              secret: true,
+            ),
           if (create && generated && !copied)
             Padding(
               padding: const EdgeInsets.only(top: 6),

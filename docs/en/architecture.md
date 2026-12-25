@@ -32,6 +32,10 @@ The host listens on UDP port 42850. The room name and password authenticate the 
 
 </details>
 
+## Admission (0.0.5)
+
+An optional invitation fragment carries a public selector and a random 32-character secret. Only the selector appears in discovery padding. The guest uses the secret for the normal SRP exchange with a separate verifier. The host derives it outside the audio worker. The first authenticated status with a free slot consumes the verifier before assignment of a member ID, without an asynchronous gap. The deadline is rechecked at admission. Locking discards outstanding verifiers and incomplete handshakes. The shared room verifier stays in memory until the host closes the room.
+
 ## Short outages (0.0.4)
 
 The peers check authenticated control messages every two seconds. A gap of at least five seconds marks the connection as unstable. The guest retries the original host for up to 30 seconds while suppressing outgoing voice. A new UDP source must authenticate a path request and answer an encrypted random challenge within five seconds. The existing session keeps its keys, sequence counters, replay window and participant ID. Explicit departure closes it immediately. No stored password or new room discovery is involved.

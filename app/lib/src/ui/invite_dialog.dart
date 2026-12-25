@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import '../network/address.dart';
 import '../network/invite.dart';
 import '../strings.dart';
+import '../session.dart';
 import 'design.dart';
 import 'qr.dart';
 
 class InviteDialog extends StatefulWidget {
-  const InviteDialog(this.room, {super.key});
-  final String room;
+  const InviteDialog(this.session, {super.key});
+  final Session session;
+  String get room => session.title;
   @override
   State<InviteDialog> createState() => _InviteDialogState();
 }
@@ -22,13 +24,43 @@ class _InviteDialogState extends State<InviteDialog> {
   List<Destination> _addresses = [];
   bool _direct = Platform.isIOS && !const bool.fromEnvironment('IOS_BROADCAST');
   T? _notice;
-  late final _local = Invite(widget.room).text;
+  Ticket? _ticket;
+  bool _busy = false;
+  Future<void> _issue() async {
+    setState(() {
+      _busy = true;
+      _text = null;
+      _painter = null;
+      _notice = null;
+    });
+    final ticket = await widget.session.issueTicket();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _ticket = ticket;
+      _refresh();
+      if (ticket == null) {
+        _notice = T.ticketLimit;
+      }
+    });
+  }
+
   String? _text;
   InvitePainter? _painter;
+
+  void _checkValidity() {
+    if (_ticket == null || widget.session.tickets.contains(_ticket!.id)) return;
+    setState(() {
+      _ticket = null;
+      _refresh();
+      _notice = T.ticketEnded;
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    widget.session.addListener(_checkValidity);
     _refresh();
     if (_direct) _load();
   }
@@ -44,13 +76,14 @@ class _InviteDialogState extends State<InviteDialog> {
 
   void _refresh() {
     _notice = null;
+    if (_busy) return;
     if (!_direct) {
-      _text = _local;
+      _text = Invite(widget.room, null, _ticket).text;
     } else if (_ip.text.trim().isEmpty) {
       _text = null;
     } else {
       try {
-        _text = Invite(widget.room, Destination.parse(_ip.text)).text;
+        _text = Invite(widget.room, Destination.parse(_ip.text), _ticket).text;
       } catch (_) {
         _text = null;
         _notice = T.invalidIP;
@@ -72,6 +105,7 @@ class _InviteDialogState extends State<InviteDialog> {
 
   @override
   void dispose() {
+    widget.session.removeListener(_checkValidity);
     _ip.dispose();
     super.dispose();
   }
@@ -80,7 +114,9 @@ class _InviteDialogState extends State<InviteDialog> {
     final current = _text;
     if (current == null) return;
     await Clipboard.setData(ClipboardData(text: current));
-    if (mounted && _text == current) setState(() => _notice = T.copied);
+    if (mounted && _text == current) {
+      setState(() => _notice = _ticket == null ? T.copied : T.ticketCopied);
+    }
   }
 
   Future<void> _save() async {
@@ -88,7 +124,7 @@ class _InviteDialogState extends State<InviteDialog> {
     if (current == null) return;
     try {
       if (await saveQr(current) && mounted && _painter == current) {
-        setState(() => _notice = T.qrSaved);
+        setState(() => _notice = _ticket == null ? T.qrSaved : T.ticketReady);
       }
     } catch (_) {
       if (mounted) setState(() => _notice = T.saveError);
@@ -125,8 +161,33 @@ class _InviteDialogState extends State<InviteDialog> {
           ),
           const SizedBox(height: 14),
         ],
+        SwitchListTile.adaptive(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(t(T.oneTime), style: colors.labelStyle),
+          value: _busy || _ticket != null,
+          onChanged: _busy
+              ? null
+              : (v) {
+                  if (v) {
+                    _issue();
+                  } else {
+                    setState(() {
+                      _ticket = null;
+                      _refresh();
+                    });
+                  }
+                },
+        ),
+        if (_busy) const LinearProgressIndicator(),
+        if (_notice == T.ticketLimit || _notice == T.ticketEnded)
+          Note(t(_notice!), error: true),
         Text(
-          t(_direct ? T.directQr : T.lanQr),
+          t(
+            _busy || _ticket != null
+                ? T.ticketHint
+                : (_direct ? T.directQr : T.lanQr),
+          ),
           style: colors.caption.copyWith(fontSize: 14),
         ),
         if (_direct) ...[
@@ -161,7 +222,8 @@ class _InviteDialogState extends State<InviteDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          Text(t(T.remoteInfo), style: colors.caption),
+          if (_ticket == null && !_busy)
+            Text(t(T.remoteInfo), style: colors.caption),
         ],
         if (painter != null) ...[
           const SizedBox(height: 16),
@@ -191,10 +253,15 @@ class _InviteDialogState extends State<InviteDialog> {
               label: Text(t(T.saveQr)),
             ),
         ],
-        if (_notice != null)
+        if (_notice != null &&
+            _notice != T.ticketLimit &&
+            _notice != T.ticketEnded)
           Note(
             t(_notice!),
-            error: _notice == T.invalidIP || _notice == T.saveError,
+            error:
+                _notice == T.ticketLimit ||
+                _notice == T.invalidIP ||
+                _notice == T.saveError,
           ),
       ],
     );
