@@ -4,9 +4,7 @@
 
 Talk with **up to eight people** while you play, study, or browse. One person hosts the voice room on their own device. Nobody needs an account. When the host closes the room, the call ends for everyone.
 
-**[Download v0.0.2](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2)** · [Linux x86_64](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Linux-x86_64.AppImage) · [Android](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Android-universal.apk)
-
-**Current source · 0.0.6** — The downloads above are for 0.0.2. [Build from source](docs/en/build.md) to use the new features.
+**[Download v0.0.6](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.6)** · [Linux x86_64 (AppImage)](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.6/LoungeTalk-0.0.6-Linux-x86_64.AppImage) · [Android (APK)](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.6/LoungeTalk-0.0.6-Android-universal.apk)
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/screenshots/en/mobile.png">

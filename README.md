@@ -4,9 +4,7 @@
 
 Converse por voz com **até oito pessoas** enquanto joga, estuda ou navega. Quem abre o Lounge hospeda a conversa no próprio aparelho. Ninguém precisa criar uma conta. Quando o anfitrião encerra a sala, a chamada termina para todos.
 
-**[Baixar a v0.0.2](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2)** · [Linux x86_64](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Linux-x86_64.AppImage) · [Android](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Android-universal.apk)
-
-**Código atual · 0.0.6** — Os downloads acima são da 0.0.2. Para usar as novidades, [compile o app](docs/pt-BR/desenvolvimento.md).
+**[Baixar a v0.0.6](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.6)** · [Linux x86_64 (AppImage)](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.6/LoungeTalk-0.0.6-Linux-x86_64.AppImage) · [Android (APK)](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.6/LoungeTalk-0.0.6-Android-universal.apk)
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/screenshots/pt-BR/mobile.png">
