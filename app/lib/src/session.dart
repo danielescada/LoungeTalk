@@ -22,7 +22,7 @@ typedef _Start = ({
   bool virtual,
 });
 typedef _State = ({int id, List<Member> members, bool muted, Failure? warning});
-typedef _Config = ({AudioOptions options, bool muted});
+typedef _Config = ({AudioOptions options, bool muted, bool deaf});
 typedef _Level = ({int id, double value});
 
 /// A fresh worker owns the socket, device handles and codec state for exactly
@@ -78,7 +78,7 @@ class _Worker {
       _opening = null;
       _room = room;
       _voice = VoiceEngine(room.sendVoice, ui.send, simulated: start.virtual);
-      _apply((options: start.options, muted: start.muted));
+      _apply((options: start.options, muted: start.muted, deaf: false));
     } on Failure catch (e) {
       _stop(e);
     } catch (_) {
@@ -89,8 +89,8 @@ class _Worker {
   void _apply(_Config config) {
     final voice = _voice;
     if (voice == null) return;
-    voice.configure(config.options, muted: config.muted);
-    _warning = !voice.listening
+    voice.configure(config.options, muted: config.muted, deaf: config.deaf);
+    _warning = !voice.listening && !config.deaf
         ? Failure.audio
         : !config.muted && !voice.recording
         ? Failure.microphone
@@ -122,7 +122,7 @@ class _Worker {
   }
 }
 
-Future<bool> _permission() async {
+Future<bool> microphonePermission() async {
   if (Platform.isIOS || Platform.isAndroid) {
     return (await Permission.microphone.request()).isGranted;
   }
@@ -155,6 +155,18 @@ class Session extends ChangeNotifier {
   int _attempt = 0;
   bool _permissionDenied = false;
   bool? _backgroundMic;
+  bool deaf = false, localKeys = false;
+  bool _wantMute = true;
+  int _micRequest = 0;
+  Object? _press;
+  Timer? _safety;
+  bool get holding => _press != null;
+
+  void shortcutFallback(bool value) {
+    if (localKeys == value) return;
+    localKeys = value;
+    _notify();
+  }
 
   Future<void> _background(bool? mic) async {
     if (virtual || !Platform.isAndroid || mic == _backgroundMic) return;
@@ -196,8 +208,10 @@ class Session extends ChangeNotifier {
           return;
         }
       }
-      _permissionDenied = !startMuted && !virtual && !await _permission();
+      _permissionDenied =
+          !startMuted && !virtual && !await microphonePermission();
       if (_attempt != attempt) return;
+      _wantMute = startMuted || _permissionDenied;
       final worker = await _launch(attempt);
       if (_attempt != attempt) return;
       worker?.send((
@@ -274,6 +288,7 @@ class Session extends ChangeNotifier {
         members = state.members;
         connecting = false;
         warning = _permissionDenied ? Failure.microphone : state.warning;
+        if (state.warning == Failure.microphone) _wantMute = true;
         levels.removeWhere((id, _) => !members.any((m) => m.id == id));
         _saved.removeWhere((id, _) => !members.any((m) => m.id == id));
         speaking.removeWhere((id) => !members.any((m) => m.id == id));
@@ -286,25 +301,67 @@ class Session extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> toggleMic() async {
+  // Invalidate a pending OS permission prompt on release, deafen and exit.
+  Future<void> _setMic(bool off) async {
+    final request = ++_micRequest;
     if (!active) return;
-    final attempt = _attempt;
-    if (muted && !virtual && !await _permission()) {
-      if (attempt != _attempt) return;
-      _permissionDenied = true;
-      warning = Failure.microphone;
-      _notify();
+    if (!off && !virtual) {
+      bool granted = false;
+      try {
+        granted = await microphonePermission();
+      } on PlatformException {
+        granted = false;
+      }
+      if (request != _micRequest || !active) return;
+      _permissionDenied = !granted;
+      if (!granted) off = true;
+    }
+    _wantMute = off;
+    _configure();
+  }
+
+  void _configure() {
+    _worker?.send((options: options, muted: _wantMute || deaf, deaf: deaf));
+    _notify();
+  }
+
+  Future<void> toggleMic() async {
+    if (!active || deaf || holding) return;
+    await _setMic(!muted);
+  }
+
+  void hold(Object source, bool down) {
+    if (!down) {
+      if (source == _press) releaseTalk();
       return;
     }
-    if (attempt != _attempt) return;
-    _permissionDenied = false;
-    _worker?.send((options: options, muted: !muted));
+    if (!active || deaf || holding || !muted || !_wantMute) return;
+    _press = source;
+    // A lost release event must never leave the mic open indefinitely.
+    _safety = Timer(const Duration(seconds: 60), releaseTalk);
+    _notify();
+    unawaited(_setMic(false));
+  }
+
+  void releaseTalk() {
+    if (!holding) return;
+    _press = null;
+    _safety?.cancel();
+    unawaited(_setMic(true));
+  }
+
+  void toggleDeaf() {
+    if (!active) return;
+    releaseTalk();
+    deaf = !deaf;
+    // Require an explicit unmute after resuming playback.
+    unawaited(_setMic(true));
   }
 
   void apply(AudioOptions next) {
+    if (!next.shortcuts && _press == 'key') releaseTalk();
     options = next;
-    _worker?.send((options: next, muted: muted));
-    _notify();
+    _configure();
   }
 
   void volume(int id, double value) {
@@ -333,6 +390,12 @@ class Session extends ChangeNotifier {
   }
 
   void _clear() {
+    _safety?.cancel();
+    _press = null;
+    _micRequest++;
+    deaf = false;
+    _wantMute = true;
+    localKeys = false;
     unawaited(_background(null));
     connecting = false;
     members = const [];

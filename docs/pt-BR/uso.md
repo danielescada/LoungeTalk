@@ -45,3 +45,11 @@ Selecione **Entrar**. Cole o convite no campo do nome ou toque no leitor de QR. 
 Se a operadora usar CGNAT e não houver um endereço acessível, outra pessoa pode hospedar. Se o endereço mudar, gere um novo convite.
 
 [Segurança e privacidade](../../SECURITY.md) · [Funcionamento da rede e do áudio](arquitetura.md)
+
+## Controles de voz desde a 0.0.3
+
+Antes de entrar, abra as configurações e escolha **Testar microfone**. Fale por dois segundos. O app reproduz a amostra localmente e descarta o áudio. O teste usa os dispositivos e volumes exibidos.
+
+Com o microfone desligado, segure o botão de voz para falar. Solte para voltar ao mudo. Cada pressão dura até 60 segundos. O botão de fones desliga a escuta e o microfone. Ao voltar a ouvir, o microfone continua desligado. O ícone da bandeja indica o estado da chamada.
+
+No desktop, ative **Atalhos globais** nas configurações. F8 permite falar enquanto pressionada, F9 alterna o microfone e F10 alterna a escuta. As teclas só são registradas durante a chamada. No Wayland, confirme os atalhos no portal do sistema. Se o registro falhar, o app avisa e os atalhos ficam disponíveis na janela.

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'session.dart';
+import 'shortcuts.dart';
 import 'strings.dart';
 
 /// Keep the call accessible even when a Linux desktop has no tray host.
@@ -17,7 +18,8 @@ class Desktop with WindowListener, DesktopTrayListener {
   final hidden = ValueNotifier(false);
   bool available = false;
   bool _quitting = false;
-  (bool, bool, String)? _previous;
+  (bool, bool, bool, String)? _previous;
+  late final keys = CallKeys(session);
 
   static bool get supported =>
       Platform.isLinux || Platform.isWindows || Platform.isMacOS;
@@ -26,6 +28,7 @@ class Desktop with WindowListener, DesktopTrayListener {
     await windowManager.ensureInitialized();
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
+    session.addListener(refresh);
     try {
       if (!await desktopTray.checkAvailable()) return;
       await desktopTray.setIcon('assets/tray.png');
@@ -33,13 +36,13 @@ class Desktop with WindowListener, DesktopTrayListener {
       desktopTray.addListener(this);
       await _menu();
       available = true;
-      session.addListener(refresh);
     } catch (_) {
       available = false;
     }
   }
 
   void refresh() {
+    unawaited(keys.refresh(language));
     if (!available || _quitting) return;
     unawaited(
       _menu().catchError((Object error) async {
@@ -50,18 +53,32 @@ class Desktop with WindowListener, DesktopTrayListener {
   }
 
   Future<void> _menu() async {
-    final state = (session.active, session.muted, language);
+    final state = (session.active, session.muted, session.deaf, language);
     if (_previous == state) return;
     _previous = state;
+    final icon = !session.active
+        ? 'tray'
+        : session.deaf
+        ? 'deaf'
+        : session.muted
+        ? 'muted'
+        : 'mic';
+    await desktopTray.setIcon('assets/$icon.png');
+    if (_previous != state) return;
     String t(T key) => key.inLanguage(language);
     await desktopTray.setContextMenu(
       TrayMenu(
         items: [
           TrayMenuItem(key: 'show', label: t(T.restore)),
-          if (session.active)
+          if (session.active && !session.deaf)
             TrayMenuItem(
               key: 'mic',
               label: t(session.muted ? T.unmute : T.mute),
+            ),
+          if (session.active)
+            TrayMenuItem(
+              key: 'deaf',
+              label: t(session.deaf ? T.undeafen : T.deafen),
             ),
           TrayMenuItem.separator(),
           TrayMenuItem(key: 'quit', label: t(T.quit)),
@@ -118,6 +135,8 @@ class Desktop with WindowListener, DesktopTrayListener {
         unawaited(restore());
       case 'mic':
         unawaited(session.toggleMic());
+      case 'deaf':
+        session.toggleDeaf();
       case 'quit':
         unawaited(quit());
     }

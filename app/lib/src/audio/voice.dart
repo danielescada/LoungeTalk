@@ -31,10 +31,12 @@ class AudioOptions {
     this.gain = 1,
     this.volume = 1,
     this.quality = Quality.normal,
+    this.shortcuts = false,
   });
   final String input, output;
   final double gain, volume;
   final Quality quality;
+  final bool shortcuts;
 
   AudioOptions copy({
     String? input,
@@ -42,12 +44,14 @@ class AudioOptions {
     double? gain,
     double? volume,
     Quality? quality,
+    bool? shortcuts,
   }) => AudioOptions(
     input: input ?? this.input,
     output: output ?? this.output,
     gain: gain ?? this.gain,
     volume: volume ?? this.volume,
     quality: quality ?? this.quality,
+    shortcuts: shortcuts ?? this.shortcuts,
   );
 }
 
@@ -201,16 +205,26 @@ class VoiceEngine {
     return n.open(_devices, input, index);
   }
 
-  void configure(AudioOptions options, {required bool muted}) {
+  void configure(
+    AudioOptions options, {
+    required bool muted,
+    bool deaf = false,
+  }) {
+    if (deaf) {
+      muted = true;
+      for (final track in _tracks.values) {
+        track.reset();
+      }
+    }
     if (_input != nullptr && (muted || _options.input != options.input)) {
       n.close(_input);
       _input = nullptr;
     }
-    if (_output != nullptr && _options.output != options.output) {
+    if (_output != nullptr && (deaf || _options.output != options.output)) {
       n.close(_output);
       _output = nullptr;
     }
-    if (_output == nullptr) _output = _open(0, options.output);
+    if (!deaf && _output == nullptr) _output = _open(0, options.output);
     if (!muted && _input == nullptr && listening) {
       _input = _open(1, options.input);
     }
@@ -241,7 +255,7 @@ class VoiceEngine {
   }
 
   void receive(int id, int number, Uint8List packet) {
-    if (_volumes[id] == 0) return;
+    if (!listening || _volumes[id] == 0) return;
     final track = _tracks.putIfAbsent(
       id,
       () => VoiceTrack()..volume = _volumes[id] ?? 1,

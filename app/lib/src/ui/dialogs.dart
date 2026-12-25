@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
 import 'dart:isolate';
+
+import '../audio/check.dart';
+import '../desktop.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +22,48 @@ class SettingsDialog extends StatefulWidget {
 class _SettingsDialogState extends State<SettingsDialog> {
   late AudioOptions current = widget.session.options;
   DeviceNames? devices;
+  StreamSubscription<Meter>? _preview;
+  Meter? _meter;
+  bool _checking = false;
+  Future<void> _test() async {
+    setState(() {
+      _checking = true;
+      _meter = null;
+    });
+    try {
+      if (!widget.session.virtual && !await microphonePermission()) {
+        throw StateError('permission');
+      }
+      if (!mounted) return;
+      _preview = checkMic(current, simulated: widget.session.virtual).listen(
+        (event) {
+          if (mounted) setState(() => _meter = event);
+        },
+        onDone: () {
+          if (mounted) {
+            setState(() {
+              _checking = false;
+              if (_meter?.phase != CheckPhase.failed) _meter = null;
+            });
+          }
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          _meter = (phase: CheckPhase.failed, level: 0.0);
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _preview?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -175,7 +221,38 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ),
           ],
         ),
-        const SizedBox(height: 18),
+        if (!widget.session.active) ...[
+          TextButton.icon(
+            onPressed: _checking ? null : _test,
+            icon: const Icon(Icons.mic_none_rounded),
+            label: Text(
+              t(switch (_meter?.phase) {
+                CheckPhase.record => T.recording,
+                CheckPhase.play => T.playback,
+                _ => T.micCheck,
+              }),
+            ),
+          ),
+          if (_checking) LinearProgressIndicator(value: _meter?.level ?? 0),
+          if (_meter?.phase == CheckPhase.failed)
+            Note(t(T.micError), error: true),
+        ],
+        if (Desktop.supported) ...[
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(t(T.hotkeys), style: context.palette.labelStyle),
+            value: current.shortcuts,
+            onChanged: (value) =>
+                setState(() => current = current.copy(shortcuts: value)),
+          ),
+          if (current.shortcuts)
+            Text(
+              'F8 · ${t(T.hold)}    F9 · ${t(T.mic)}    F10 · ${t(T.deafen)}',
+              style: context.palette.caption,
+            ),
+        ],
+        const SizedBox(height: 12),
         FilledButton(
           onPressed: () {
             widget.session.apply(current);
@@ -189,7 +266,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           onPressed: () => showLicensePage(
             context: context,
             applicationName: 'LoungeTalk',
-            applicationVersion: '0.0.2 • AGPLv3',
+            applicationVersion: '0.0.3 • AGPLv3',
             applicationIcon: Image.asset('assets/brand.png', width: 50),
           ),
           child: Text('${t(T.license)} · AGPLv3'),

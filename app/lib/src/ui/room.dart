@@ -117,6 +117,7 @@ class RoomView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (session.localKeys) Note(t(T.localKeys)),
                 if (session.warning != null)
                   Note(t(explain(session.warning!)), error: true),
                 Row(
@@ -149,18 +150,52 @@ class RoomView extends StatelessWidget {
               spacing: 12,
               runSpacing: 12,
               children: [
-                FilledButton.icon(
-                  onPressed: session.toggleMic,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: muted
-                        ? context.palette.accent
-                        : context.palette.soft,
-                    foregroundColor: muted
-                        ? context.palette.onAccent
-                        : context.palette.ink,
+                if (!session.deaf)
+                  FilledButton.icon(
+                    onPressed: session.holding ? null : session.toggleMic,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: muted
+                          ? context.palette.accent
+                          : context.palette.soft,
+                      foregroundColor: muted
+                          ? context.palette.onAccent
+                          : context.palette.ink,
+                    ),
+                    icon: Icon(
+                      muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                    ),
+                    label: Text(t(muted ? T.unmute : T.mute)),
                   ),
-                  icon: Icon(muted ? Icons.mic_off_rounded : Icons.mic_rounded),
-                  label: Text(t(muted ? T.unmute : T.mute)),
+                if (!session.deaf && (muted || session.holding))
+                  Tooltip(
+                    message: t(T.hold),
+                    child: Listener(
+                      onPointerDown: (e) => session.hold(e.pointer, true),
+                      onPointerUp: (e) => session.hold(e.pointer, false),
+                      onPointerCancel: (e) => session.hold(e.pointer, false),
+                      child: Material(
+                        color: session.holding
+                            ? context.palette.active
+                            : context.palette.soft,
+                        borderRadius: BorderRadius.circular(16),
+                        child: const SizedBox.square(
+                          dimension: 52,
+                          child: Icon(Icons.record_voice_over_rounded),
+                        ),
+                      ),
+                    ),
+                  ),
+                IconButton.filledTonal(
+                  tooltip: t(session.deaf ? T.undeafen : T.deafen),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(52),
+                  ),
+                  onPressed: session.toggleDeaf,
+                  icon: Icon(
+                    session.deaf
+                        ? Icons.headset_off_rounded
+                        : Icons.headphones_rounded,
+                  ),
                 ),
                 FilledButton.icon(
                   onPressed: () => confirmLeave(context, session),
@@ -285,7 +320,9 @@ class _MemberTile extends StatelessWidget {
             ),
           ] else
             IconButton(
-              onPressed: session.toggleMic,
+              onPressed: session.deaf || session.holding
+                  ? null
+                  : session.toggleMic,
               tooltip: t(muted ? T.unmute : T.mute),
               icon: Icon(
                 muted

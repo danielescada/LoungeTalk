@@ -45,3 +45,11 @@ Select **Join**. Paste the invite in the room name field or select the QR scanne
 If your ISP uses carrier-grade NAT and you have no reachable address, ask another participant to host. Generate a new invite if your IP changes.
 
 [Security and privacy](../../SECURITY.md#security-and-privacy) · [Networking and audio](architecture.md)
+
+## Voice controls since 0.0.3
+
+Before joining, open settings and select **Test microphone**. Speak for two seconds to hear your voice locally using the selected devices and levels. The sample is discarded after playback.
+
+While muted, hold the voice button to speak for up to 60 seconds per press. Release to mute again. The headphones button stops both playback and capture. Resuming playback leaves the microphone muted. The tray icon shows the call state.
+
+On desktop, enable **Global shortcuts** in settings. Hold F8 to speak, use F9 to toggle your microphone and F10 to deafen. Registration lasts only for the call. On Wayland, confirm the bindings in the desktop portal. If registration fails, the app displays a notice and the shortcuts work in the foreground.

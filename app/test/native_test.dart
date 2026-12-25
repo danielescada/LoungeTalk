@@ -1,10 +1,21 @@
 import 'dart:ffi';
 
+import 'package:lounge_talk/src/audio/check.dart';
+import 'package:lounge_talk/src/audio/voice.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lounge_talk/src/audio/native.dart' as n;
 
 void main() {
+  test("isolated preview plays only after capture", () async {
+    final meter = await checkMic(
+      const AudioOptions(),
+      simulated: true,
+    ).toList();
+    expect(meter.first.phase, CheckPhase.record);
+    expect(meter.last.phase, CheckPhase.play);
+    expect(meter.every((e) => e.level >= 0 && e.level <= 1), isTrue);
+  });
   test(
     'virtual capture and playback move real PCM through the backend',
     () async {

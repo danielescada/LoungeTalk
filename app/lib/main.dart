@@ -58,6 +58,10 @@ class _LoungeAppState extends State<LoungeApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      widget.session.releaseTalk();
+    }
     if (state == AppLifecycleState.detached) unawaited(widget.session.leave());
   }
 
