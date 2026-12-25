@@ -53,7 +53,7 @@ O formato é específico do LoungeTalk. Não há compatibilidade com clientes Di
 3. O anfitrião responde com o sal de 32 bytes e o valor público B. O convidado usa nome e senha para calcular a prova M1 e o valor público A. O anfitrião verifica M1 e responde com M2 ou recusa. O convidado verifica M2 antes de enviar o apelido. A busca anônima considera até quatro ofertas por tentativa. Se houver vários Lounges, o convite direto elimina a ambiguidade.
 4. O anfitrião guarda por até cerca de 15 segundos as respostas a pedidos repetidos. O convidado repete a solicitação a cada 300 ms e a prova a cada 500 ms em caso de perda. A abertura não depende da entrega de um único datagrama.
 5. Registros cifrados têm prefixo `LT`, versão 1 e tipo 6, seguidos de sequência de 8 bytes, conteúdo cifrado e etiqueta de 16 bytes. Cada direção começa na sequência 1. O nonce de 12 bytes usa quatro zeros seguidos da sequência. Esta faz parte da operação autenticada. Os controles são processados em ordem crescente. A voz permite reordenação dentro da janela de recepção.
-6. A cada dois segundos o convidado atualiza seu estado. O anfitrião responde com a lista completa e a distribui sempre que algo muda. Isso corrige a perda de um aviso de mudo ou saída. A falta de registros válidos por mais de dez segundos remove a conexão na próxima verificação periódica.
+6. A cada dois segundos o convidado atualiza seu estado. O anfitrião responde com a lista completa e a distribui sempre que algo muda. Isso corrige a perda de um aviso de mudo ou saída. Desde a 0.0.4, a falta de controle válido por cinco segundos marca a conexão como instável na próxima verificação periódica. A sessão expira após 30 segundos sem controle válido. Tentativas incompletas sem participante expiram em dez segundos.
 7. Ao sair, o app tenta enviar três avisos cifrados de encerramento. O tempo limite cobre o fechamento abrupto e a perda de todos os avisos. A sala não migra para outro participante.
 
 | Tipo externo | Dados públicos de negociação |
@@ -63,6 +63,8 @@ O formato é específico do LoungeTalk. Não há compatibilidade com clientes Di
 | 3 | M1 e A |
 | 4 | M2 |
 | 5 | Recusa genérica |
+| 6 | Conteúdo cifrado |
+| 7 | Verificação cifrada de mudança de rota |
 
 | Tipo interno cifrado | Dados depois do tipo de 1 byte |
 | --- | --- |
@@ -71,6 +73,9 @@ O formato é específico do LoungeTalk. Não há compatibilidade com clientes Di
 | 3 | ID do emissor em 2 bytes, índice de quadro em 4 bytes e até 256 bytes de Opus |
 | 4 | Saída ou encerramento |
 | 5 | Sala cheia |
+| 6–8 | Pedido de retomada, desafio e resposta de 16 bytes |
+
+O convidado em reconexão mantém o destino original e envia apenas controles. Se a origem UDP mudar, o anfitrião verifica o pedido cifrado com as chaves ativas das conexões instáveis. O novo endereço precisa responder a um desafio aleatório cifrado em até cinco segundos. Os contadores, a janela de recepção, a vaga e o identificador permanecem os mesmos. A lista usa o segundo bit do estado de cada pessoa para indicar instabilidade. A retomada não usa a senha nem redescobre o Lounge.
 
 Nomes de sala aceitam até 96 bytes UTF-8 e apelidos até 64. A sessão não distribui IPs dos convidados entre si. A identidade local usa ID 0 para o anfitrião. Apelidos não são verificados e podem coincidir.
 

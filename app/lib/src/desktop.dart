@@ -18,7 +18,7 @@ class Desktop with WindowListener, DesktopTrayListener {
   final hidden = ValueNotifier(false);
   bool available = false;
   bool _quitting = false;
-  (bool, bool, bool, String)? _previous;
+  (bool, bool, bool, bool, String)? _previous;
   late final keys = CallKeys(session);
 
   static bool get supported =>
@@ -53,11 +53,19 @@ class Desktop with WindowListener, DesktopTrayListener {
   }
 
   Future<void> _menu() async {
-    final state = (session.active, session.muted, session.deaf, language);
+    final state = (
+      session.active,
+      session.muted,
+      session.deaf,
+      session.reconnecting,
+      language,
+    );
     if (_previous == state) return;
     _previous = state;
     final icon = !session.active
         ? 'tray'
+        : session.reconnecting
+        ? 'reconnecting'
         : session.deaf
         ? 'deaf'
         : session.muted

@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 
 import 'address.dart';
 import 'secure.dart';
@@ -32,7 +32,9 @@ const _hello = 1,
     _proof = 3,
     _accept = 4,
     _reject = 5,
-    _sealed = 6;
+    _sealed = 6,
+    _path = 7;
+const _probe = 6, _verifyPath = 7, _confirmPath = 8;
 const _status = 1, _roster = 2, _audio = 3, _leave = 4, _full = 5;
 const _prefix = [0x4c, 0x54, 1];
 const _handshakeHeader = 16; // magic, kind, 12-byte guest token
@@ -53,6 +55,9 @@ class _Peer {
   Member? member;
   int lastSeen;
   int lastControl = 0;
+  Endpoint? candidate;
+  Uint8List? challenge;
+  int challengedAt = 0;
   int frames = 0;
   int lastRefill = 0;
 }
@@ -83,6 +88,11 @@ class Lounge {
   bool _closed = false;
   bool muted;
   int myId = 0;
+  // Keep the transport keys and replay window only for this live call.
+  static const _gap = 5000, _expiry = 30000;
+  int _pathChecks = 0;
+  Set<int> unstable = {};
+  bool get reconnecting => !host && unstable.contains(0);
   List<Member> members = const [];
   int get port => _sockets.values.first.port;
   void Function(Endpoint, int, Uint8List)? _handshake;
@@ -202,6 +212,8 @@ class Lounge {
           final from = (datagram.address, datagram.port);
           if (data[3] == _sealed) {
             _receive(from, Uint8List.sublistView(data, 4));
+          } else if (host && data[3] == _path && data.length == 45) {
+            _recover(from, Uint8List.sublistView(data, 4));
           } else if (data.length >= _handshakeHeader &&
               data.length <= _helloLength) {
             if (host) {
@@ -230,10 +242,19 @@ class Lounge {
   void _encrypted(Endpoint to, List<int> message) {
     final peer = _peers[to];
     if (peer == null) return;
+    _writeRecord(peer, to, message);
+  }
+
+  void _writeRecord(
+    _Peer peer,
+    Endpoint to,
+    List<int> message, {
+    int type = _sealed,
+  }) {
     final box = peer.link.seal(message);
     final record = Uint8List(4 + box.length)
       ..setAll(0, _prefix)
-      ..[3] = _sealed
+      ..[3] = type
       ..setAll(4, box);
     _send(to, record);
   }
@@ -403,6 +424,57 @@ class Lounge {
     }
   }
 
+  // The guest always talks to the original host. A NAT change can give
+  // that same guest a different source port or address. Verify both session
+  // ownership and the return path before moving an existing peer.
+  void _recover(Endpoint from, Uint8List box) {
+    if (_peers.containsKey(from) ||
+        _pending.containsKey(from) ||
+        ++_pathChecks > 32) {
+      return;
+    }
+    final now = _clock.elapsedMilliseconds;
+    for (final entry in _peers.entries) {
+      final peer = entry.value;
+      if (peer.member == null ||
+          now - peer.lastSeen < _gap ||
+          now - peer.lastSeen >= _expiry) {
+        continue;
+      }
+      final opened = peer.link.open(box);
+      if (opened == null) continue;
+      final (seq, data) = opened;
+      if (seq <= peer.lastControl) return;
+      if (data.first == _probe) {
+        final rng = Random.secure();
+        final challenge = Uint8List.fromList(
+          List.generate(16, (_) => rng.nextInt(256)),
+        );
+        peer
+          ..challenge = challenge
+          ..challengedAt = now
+          ..candidate = from
+          ..lastControl = seq;
+        _writeRecord(peer, from, [_verifyPath, ...challenge]);
+      } else if (data.first == _confirmPath &&
+          peer.candidate == from &&
+          now - peer.challengedAt < 5000 &&
+          listEquals(peer.challenge, data.sublist(1))) {
+        peer
+          ..candidate = null
+          ..challenge = null
+          ..lastControl = seq
+          ..lastSeen = now;
+        _pending.remove(entry.key);
+        _peers.remove(entry.key);
+        _peers[from] = peer;
+        unstable.remove(peer.member!.id);
+        _publish();
+      }
+      return;
+    }
+  }
+
   void _receive(Endpoint from, Uint8List box) {
     final peer = _peers[from];
     if (peer == null) return;
@@ -415,8 +487,9 @@ class Lounge {
     final opened = peer.link.open(box);
     if (opened == null) return;
     final (seq, data) = opened;
-    peer.lastSeen = now;
+    if (now - peer.lastSeen >= _expiry) return;
     if (data.first == _audio) {
+      if (reconnecting || (host && unstable.contains(peer.member?.id))) return;
       if (data.length < 8 || data.length > 263) return;
       final header = ByteData.sublistView(data);
       final sender = host ? peer.member?.id : header.getUint16(1);
@@ -434,7 +507,12 @@ class Lounge {
     }
     if (seq <= peer.lastControl) return;
     peer.lastControl = seq;
-    if (data.first == _leave) {
+    if (!host &&
+        data.first == _verifyPath &&
+        data.length == 17 &&
+        reconnecting) {
+      _writeRecord(peer, from, [_confirmPath, ...data.skip(1)], type: _path);
+    } else if (data.first == _leave) {
       if (host) {
         _drop(from);
         _publish();
@@ -457,13 +535,17 @@ class Lounge {
         name: old?.name ?? name,
         muted: data[1] != 0,
       );
-      if (old != peer.member) {
+      peer
+        ..lastSeen = now
+        ..candidate = null
+        ..challenge = null;
+      if (unstable.remove(peer.member!.id) || old != peer.member) {
         _publish();
       } else {
         _sendRoster(from);
       }
     } else if (!host && data.first == _roster) {
-      _readRoster(data);
+      _readRoster(data, peer);
     } else if (!host && data.first == _full) {
       _end(Failure.full);
     }
@@ -484,6 +566,7 @@ class Lounge {
       for (final peer in _peers.values)
         if (peer.member != null) peer.member!,
     ];
+    members.sort((a, b) => a.id.compareTo(b.id));
     for (final from in _peers.keys) {
       _sendRoster(from);
     }
@@ -497,13 +580,19 @@ class Lounge {
     for (final m in members) {
       final label = utf8.encode(m.name);
       data
-        ..add([m.id >> 8, m.id & 255, m.muted ? 1 : 0, label.length])
+        ..add([
+          m.id >> 8,
+          m.id & 255,
+          (m.muted ? 1 : 0) | (unstable.contains(m.id) ? 2 : 0),
+          label.length,
+        ])
         ..add(label);
     }
     _encrypted(to, data.takeBytes());
   }
 
-  void _readRoster(Uint8List data) {
+  void _readRoster(Uint8List data, _Peer peer) {
+    final issues = <int>{};
     if (data.length < 3) return;
     final header = ByteData.sublistView(data);
     final own = header.getUint16(1);
@@ -519,7 +608,8 @@ class Lounge {
         allowMalformed: true,
       );
       if (!validLabel(name)) return;
-      next.add((id: id, name: name, muted: data[pos + 2] != 0));
+      if ((data[pos + 2] & 2) != 0) issues.add(id);
+      next.add((id: id, name: name, muted: (data[pos + 2] & 1) != 0));
       pos = end;
     }
     if (own == 0 ||
@@ -528,8 +618,11 @@ class Lounge {
         !next.any((m) => m.id == own)) {
       return;
     }
+    if (myId != 0 && own != myId) return;
+    peer.lastSeen = _clock.elapsedMilliseconds;
     myId = own;
-    if (!listEquals(next, members)) {
+    if (!listEquals(next, members) || !setEquals(unstable, issues)) {
+      unstable = issues;
       members = next;
       _onChanged();
     }
@@ -537,7 +630,11 @@ class Lounge {
   }
 
   void sendVoice(int index, Uint8List opus) {
-    if (muted || members.length < 2 || opus.isEmpty || opus.length > 256) {
+    if (reconnecting ||
+        muted ||
+        members.length < 2 ||
+        opus.isEmpty ||
+        opus.length > 256) {
       return;
     }
     final data = Uint8List(7 + opus.length)
@@ -551,6 +648,9 @@ class Lounge {
 
   void _broadcast(List<int> data, {Endpoint? except}) {
     for (final entry in _peers.entries) {
+      if (data.first == _audio && unstable.contains(entry.value.member?.id)) {
+        continue;
+      }
       if (entry.key != except && (!host || entry.value.member != null)) {
         _encrypted(entry.key, data);
       }
@@ -571,23 +671,44 @@ class Lounge {
       _broadcast([_status, muted ? 1 : 0, ...utf8.encode(name)]);
   void _drop(Endpoint from) {
     _pending.remove(from);
-    _peers.remove(from)?.link.dispose();
+    final peer = _peers.remove(from);
+    unstable.remove(peer?.member?.id);
+    peer?.link.dispose();
   }
 
   void _tick() {
     final now = _clock.elapsedMilliseconds;
     _pending.removeWhere((_, a) => now - a.since > 15000);
-    final stale = _peers.keys
-        .where((key) => now - _peers[key]!.lastSeen > 10000)
-        .toList();
+    _pathChecks = 0;
     if (host) {
-      for (final key in stale) {
-        _drop(key);
+      bool changed = false;
+      for (final key in _peers.keys.toList()) {
+        final peer = _peers[key]!;
+        final elapsed = now - peer.lastSeen;
+        if (elapsed >= (peer.member == null ? 10000 : _expiry)) {
+          _drop(key);
+          changed = true;
+        } else if (elapsed >= _gap &&
+            peer.member != null &&
+            unstable.add(peer.member!.id)) {
+          changed = true;
+        }
       }
-      if (stale.isNotEmpty) _publish();
-    } else if (stale.isNotEmpty) {
-      _end(Failure.timeout);
+      if (changed) _publish();
     } else {
+      final entry = _peers.entries.single;
+      final elapsed = now - entry.value.lastSeen;
+      if (elapsed >= _expiry) {
+        _end(Failure.timeout);
+        return;
+      }
+      if (elapsed >= _gap) {
+        if (unstable.add(0)) _onChanged();
+        _writeRecord(entry.value, entry.key, [
+          _probe,
+          ...List.filled(16, 0),
+        ], type: _path);
+      }
       _announce();
     }
   }
@@ -620,6 +741,7 @@ class Lounge {
     _secret = null;
     _peers.clear();
     _pending.clear();
+    unstable.clear();
     members = const [];
   }
 }

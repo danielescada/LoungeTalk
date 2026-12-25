@@ -46,6 +46,10 @@ Se a operadora usar CGNAT e não houver um endereço acessível, outra pessoa po
 
 [Segurança e privacidade](../../SECURITY.md) · [Funcionamento da rede e do áudio](arquitetura.md)
 
+## Reconexão desde a 0.0.4
+
+Se a conexão cair, mantenha o app aberto. Ele tenta o mesmo anfitrião por até 30 segundos. Seu microfone mantém o estado anterior quando o áudio volta. Você pode silenciar ou sair durante a espera. Se o anfitrião encerrar a sala ou mudar de endereço, peça um novo convite.
+
 ## Controles de voz desde a 0.0.3
 
 Antes de entrar, abra as configurações e escolha **Testar microfone**. Fale por dois segundos. O app reproduz a amostra localmente e descarta o áudio. O teste usa os dispositivos e volumes exibidos.

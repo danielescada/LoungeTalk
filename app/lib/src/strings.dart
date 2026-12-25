@@ -15,6 +15,24 @@ const languages = {
 
 /// Translation rows are checked for completeness by the constructor.
 enum T {
+  recovering(
+    "Reconectando…",
+    "Reconnecting…",
+    "Reconectando…",
+    "Riconnessione…",
+    "Reconnexion…",
+    "Verbindung wird hergestellt…",
+    "Opnieuw verbinden…",
+  ),
+  unstable(
+    "Conexão instável",
+    "Unstable connection",
+    "Conexión inestable",
+    "Connessione instabile",
+    "Connexion instable",
+    "Instabile Verbindung",
+    "Onstabiele verbinding",
+  ),
   deafen(
     "Silenciar tudo",
     "Deafen",

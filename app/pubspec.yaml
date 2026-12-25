@@ -1,7 +1,7 @@
 name: lounge_talk
 description: Private, ephemeral group voice rooms hosted by a participant.
 publish_to: none
-version: 0.0.3+6
+version: 0.0.4+7
 
 environment:
   sdk: ^3.14.3
@@ -39,6 +39,7 @@ flutter:
     - assets/mic.png
     - assets/muted.png
     - assets/deaf.png
+    - assets/reconnecting.png
     - assets/lounge.png
     - assets/brand.png
     - assets/fonts/OFL.txt

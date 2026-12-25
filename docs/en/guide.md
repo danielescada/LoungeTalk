@@ -46,6 +46,10 @@ If your ISP uses carrier-grade NAT and you have no reachable address, ask anothe
 
 [Security and privacy](../../SECURITY.md#security-and-privacy) · [Networking and audio](architecture.md)
 
+## Reconnecting since 0.0.4
+
+If the connection drops, leave the app open. It tries the same host for up to 30 seconds. Your previous microphone state applies when audio resumes. You can mute or leave while waiting. If the host closes the room or changes address, ask for a fresh invitation.
+
 ## Voice controls since 0.0.3
 
 Before joining, open settings and select **Test microphone**. Speak for two seconds to hear your voice locally using the selected devices and levels. The sample is discarded after playback.

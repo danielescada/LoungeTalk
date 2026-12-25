@@ -21,7 +21,13 @@ typedef _Start = ({
   bool muted,
   bool virtual,
 });
-typedef _State = ({int id, List<Member> members, bool muted, Failure? warning});
+typedef _State = ({
+  int id,
+  List<Member> members,
+  Set<int> unstable,
+  bool muted,
+  Failure? warning,
+});
 typedef _Config = ({AudioOptions options, bool muted, bool deaf});
 typedef _Level = ({int id, double value});
 
@@ -106,6 +112,7 @@ class _Worker {
     ui.send((
       id: room.myId,
       members: room.members,
+      unstable: room.unstable,
       muted: room.muted,
       warning: _warning,
     ));
@@ -140,7 +147,8 @@ class Session extends ChangeNotifier {
   Session({this.virtual = false});
   final bool virtual;
   final levels = <int, double>{}, _saved = <int, double>{};
-  Set<int> speaking = {};
+  Set<int> speaking = {}, unstable = {};
+  bool get reconnecting => !host && unstable.contains(0);
   AudioOptions options = const AudioOptions();
   List<Member> members = const [];
   String title = '';
@@ -283,6 +291,7 @@ class Session extends ChangeNotifier {
     switch (message) {
       case _State state:
         me = state.id;
+        unstable = state.unstable;
         muted = state.muted;
         unawaited(_background(!muted));
         members = state.members;
@@ -403,6 +412,7 @@ class Session extends ChangeNotifier {
     _saved.clear();
     title = '';
     speaking = {};
+    unstable = {};
     warning = null;
     me = 0;
     muted = true;

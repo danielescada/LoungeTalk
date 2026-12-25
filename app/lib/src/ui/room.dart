@@ -55,15 +55,19 @@ class RoomView extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.circle,
                                 size: 10,
-                                color: Color(0xff93dec3),
+                                color: session.reconnecting
+                                    ? const Color(0xffffc380)
+                                    : const Color(0xff93dec3),
                               ),
                               const SizedBox(width: 9),
                               Flexible(
                                 child: Text(
-                                  session.members.length == 1
+                                  session.reconnecting
+                                      ? t(T.recovering)
+                                      : session.members.length == 1
                                       ? t(T.waiting)
                                       : t(T.privacy),
                                   style: context.palette.caption.copyWith(
@@ -238,6 +242,7 @@ class _MemberTile extends StatelessWidget {
     final compact = MediaQuery.sizeOf(context).width < 620;
     final tags = [
       if (me) t(T.you),
+      if (session.unstable.contains(id)) t(T.unstable),
       if (id == 0) t(T.host),
       if (talking) t(T.talking),
       if (muted) t(T.muted),

@@ -32,6 +32,10 @@ The host listens on UDP port 42850. The room name and password authenticate the 
 
 </details>
 
+## Short outages (0.0.4)
+
+The peers check authenticated control messages every two seconds. A gap of at least five seconds marks the connection as unstable. The guest retries the original host for up to 30 seconds while suppressing outgoing voice. A new UDP source must authenticate a path request and answer an encrypted random challenge within five seconds. The existing session keeps its keys, sequence counters, replay window and participant ID. Explicit departure closes it immediately. No stored password or new room discovery is involved.
+
 ## Audio and bandwidth
 
 The native bridge supplies mono audio at 24 kHz in 20 ms frames. Opus uses variable bitrate and discontinuous transmission to reduce traffic during silence. Each listener controls their own mix. Muting the microphone stops capture. Muting another participant only affects local playback.
