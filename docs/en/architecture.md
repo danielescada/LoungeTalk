@@ -42,15 +42,19 @@ The peers check authenticated control messages every two seconds. A gap of at le
 
 ## Audio and bandwidth
 
-The native bridge supplies mono audio at 24 kHz in 20 ms frames. Opus uses variable bitrate and discontinuous transmission to reduce traffic during silence. Each listener controls their own mix. Muting the microphone stops capture. Muting another participant only affects local playback.
+The native bridge supplies mono audio at 24 kHz in 20 ms frames. Opus uses variable bitrate and discontinuous transmission to reduce traffic during silence. Each listener controls their own mix. Muting the microphone stops capture. Muting someone releases the local decoder and requests that the host stop sending that stream to you. The request is encrypted, renewed every two seconds and expires after nine seconds without an update. Local filtering works with older hosts.
+
+**Auto** starts at 24 kb/s. Three or more missing packets in a two-second interval of at least 20 packets and an estimated loss of 5% or more, or a control gap of 3.5 seconds, lower the target to 16 kb/s. Five stable intervals restore the original target. The host reports guest uplink loss in the encrypted roster. Each speaker encodes only once.
+
+The receive queue reuses six slots per speaker and adjusts initial buffering between one and three frames. The encoder is released when its owner is alone. Tray mode suppresses speaker indicators and allows the audio timer to sleep when idle. Stale samples are discarded before encoding resumes. Eight consecutive frames below about −78 dBFS trigger a native encoding skip until the next signal. Ordinary background noise still goes through Opus.
 
 The [bandwidth test](../../app/test/bandwidth_test.dart) measured one stream on Linux x86_64 with synthetic noise followed by silence. Numbers are in kb/s and include IPv4 and UDP overhead.
 
 | Setting | Opus target | Noise | Silence |
 | --- | ---: | ---: | ---: |
-| Economy | 16 | 37.37 | 2.10 |
-| Balanced | 24 | 43.00 | 2.29 |
-| High | 40 | 58.41 | 2.82 |
+| Economy | 16 | 37.37 | 0.53 |
+| Balanced | 24 | 43.00 | 0.59 |
+| High | 40 | 58.41 | 0.72 |
 
 Real calls vary with speech, network conditions, and the number of active speakers. The measurements exclude control traffic, link-layer headers, and VPN overhead.
 

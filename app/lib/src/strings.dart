@@ -15,6 +15,7 @@ const languages = {
 
 /// Translation rows are checked for completeness by the constructor.
 enum T {
+  auto("Auto", "Auto", "Auto", "Auto", "Auto", "Auto", "Auto"),
   ticketEnded(
     "Convite usado ou expirado. Ative a opção para gerar outro.",
     "Invite used or expired. Enable the option to create another.",

@@ -96,6 +96,7 @@ class Desktop with WindowListener, DesktopTrayListener {
   }
 
   Future<void> restore() async {
+    session.setVisible(true);
     hidden.value = false;
     await windowManager.show();
     await windowManager.focus();
@@ -104,6 +105,7 @@ class Desktop with WindowListener, DesktopTrayListener {
   Future<void> hide() async {
     if (available && await desktopTray.checkAvailable()) {
       await windowManager.hide();
+      session.setVisible(false);
       hidden.value = true;
     } else {
       await windowManager.minimize();

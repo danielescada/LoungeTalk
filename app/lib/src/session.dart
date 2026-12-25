@@ -63,6 +63,11 @@ class _Worker {
         _apply(config);
       case _Level gain:
         _voice?.setVolume(gain.id, gain.value);
+        _room?.silence(gain.id, gain.value == 0);
+      case 'hidden':
+        _voice?.setVisible(false);
+      case 'visible':
+        _voice?.setVisible(true);
       case 'lock':
         _room?.setLocked(true);
       case 'unlock':
@@ -124,6 +129,7 @@ class _Worker {
         : !config.muted && !voice.recording
         ? Failure.microphone
         : null;
+    _room!.pausePlayback(!voice.listening || config.options.volume == 0);
     _room!.setMuted(!voice.recording);
     _publish();
   }
@@ -131,7 +137,12 @@ class _Worker {
   void _publish() {
     final room = _room;
     if (room == null || _closed) return;
-    _voice?.roster(room.myId, room.members.map((m) => m.id).toSet());
+    _voice?.roster(
+      room.myId,
+      room.members.map((m) => m.id).toSet(),
+      hasListeners: room.hasListeners,
+      constrained: room.constrained,
+    );
     ui.send((
       id: room.myId,
       members: room.members,
@@ -180,6 +191,8 @@ class Session extends ChangeNotifier {
   bool locked = false;
   Set<String> tickets = {};
   Completer<Ticket?>? _pendingTicket;
+
+  void setVisible(bool value) => _worker?.send(value ? 'visible' : 'hidden');
 
   void lock(bool value) {
     if (host && active) _worker?.send(value ? 'lock' : 'unlock');

@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show listEquals, setEquals;
 
 import 'address.dart';
 import 'secure.dart';
+import 'quality.dart';
 import 'invite.dart';
 
 typedef Member = ({int id, String name, bool muted});
@@ -41,7 +42,7 @@ const _hello = 1,
     _ticketHello = 8,
     _locked = 9,
     _spent = 10;
-const _noTicket = 9;
+const _noTicket = 9, _preferences = 10;
 const _probe = 6, _verifyPath = 7, _confirmPath = 8;
 const _status = 1, _roster = 2, _audio = 3, _leave = 4, _full = 5;
 const _prefix = [0x4c, 0x54, 1];
@@ -65,6 +66,10 @@ class _Peer {
   Member? member;
   int lastSeen;
   int lastControl = 0;
+  final quality = LinkQuality();
+  bool paused = false, requestedLow = false;
+  int lastPreferences = 0, preferencesAt = 0;
+  Set<int> ignored = {};
   Endpoint? candidate;
   Uint8List? challenge;
   int challengedAt = 0;
@@ -186,6 +191,52 @@ class Lounge {
   int _pathChecks = 0;
   Set<int> unstable = {};
   bool get reconnecting => !host && unstable.contains(0);
+  bool _paused = false, _remoteLimited = false;
+  final _ignored = <int>{};
+  bool get constrained =>
+      _remoteLimited ||
+      _peers.values.any((p) => p.quality.limited || p.requestedLow);
+  bool get hasListeners =>
+      !reconnecting &&
+      (!host ||
+          _peers.values.any(
+            (p) =>
+                p.member != null &&
+                !unstable.contains(p.member!.id) &&
+                !p.paused &&
+                !p.ignored.contains(0),
+          ));
+
+  // Local filtering is immediate, even with an older host or a lost update.
+  void silence(int id, bool value) {
+    if (id == myId || !members.any((m) => m.id == id)) return;
+    if (value ? _ignored.add(id) : _ignored.remove(id)) _sendPreferences();
+  }
+
+  void pausePlayback(bool value) {
+    if (value == _paused) return;
+    _paused = value;
+    _sendPreferences();
+  }
+
+  bool get _lowRequest => !host && _peers.values.any((p) => p.quality.limited);
+  int _repeatPreferences = 0;
+  void _sendPreferences({bool repeat = false}) {
+    if (host || _closed || myId == 0) return;
+    if (!repeat) {
+      _repeatPreferences = 3;
+    } else if (_repeatPreferences > 0) {
+      _repeatPreferences--;
+    } else if (!_paused && _ignored.isEmpty && !_lowRequest) {
+      return;
+    }
+    _broadcast([
+      _preferences,
+      (_paused ? 1 : 0) | (_lowRequest ? 2 : 0),
+      for (final id in _ignored) ...[id >> 8, id & 255],
+    ]);
+  }
+
   List<Member> members = const [];
   int get port => _sockets.values.first.port;
   void Function(Endpoint, int, Uint8List)? _handshake;
@@ -347,11 +398,9 @@ class Lounge {
     List<int> message, {
     int type = _sealed,
   }) {
-    final box = peer.link.seal(message);
-    final record = Uint8List(4 + box.length)
+    final record = peer.link.seal(message, offset: 4)
       ..setAll(0, _prefix)
-      ..[3] = type
-      ..setAll(4, box);
+      ..[3] = type;
     _send(to, record);
   }
 
@@ -612,6 +661,33 @@ class Lounge {
     if (opened == null) return;
     final (seq, data) = opened;
     if (now - peer.lastSeen >= _expiry) return;
+    peer.quality.received(seq);
+    if (host && data.first == _preferences) {
+      if (peer.member == null ||
+          seq <= peer.lastPreferences ||
+          data.length < 2 ||
+          data.length > 2 * capacity ||
+          data.length.isOdd ||
+          data[1] > 3) {
+        return;
+      }
+      final mask = ByteData.sublistView(data);
+      final ignored = <int>{
+        for (var i = 2; i < data.length; i += 2) mask.getUint16(i),
+      };
+      if (ignored.any((id) => !members.any((m) => m.id == id))) return;
+      final hadListeners = hasListeners, wasLimited = constrained;
+      peer
+        ..preferencesAt = now
+        ..lastPreferences = seq
+        ..ignored = ignored
+        ..paused = (data[1] & 1) != 0
+        ..requestedLow = (data[1] & 2) != 0;
+      if (hadListeners != hasListeners || wasLimited != constrained) {
+        _onChanged();
+      }
+      return;
+    }
     if (data.first == _audio) {
       if (reconnecting || (host && unstable.contains(peer.member?.id))) return;
       if (data.length < 8 || data.length > 263) return;
@@ -626,7 +702,9 @@ class Lounge {
         header.setUint16(1, sender);
         _broadcast(data, except: from);
       }
-      _onFrame(sender, header.getUint32(3), Uint8List.sublistView(data, 7));
+      if (!_paused && !_ignored.contains(sender)) {
+        _onFrame(sender, header.getUint32(3), Uint8List.sublistView(data, 7));
+      }
       return;
     }
     if (seq <= peer.lastControl) return;
@@ -716,7 +794,9 @@ class Lounge {
         ..add([
           m.id >> 8,
           m.id & 255,
-          (m.muted ? 1 : 0) | (unstable.contains(m.id) ? 2 : 0),
+          (m.muted ? 1 : 0) |
+              (unstable.contains(m.id) ? 2 : 0) |
+              (m.id == own.id && _peers[to]!.quality.limited ? 4 : 0),
           label.length,
         ])
         ..add(label);
@@ -726,6 +806,7 @@ class Lounge {
 
   void _readRoster(Uint8List data, _Peer peer) {
     final issues = <int>{};
+    bool remoteLimited = false;
     if (data.length < 3) return;
     final header = ByteData.sublistView(data);
     final own = header.getUint16(1);
@@ -742,6 +823,7 @@ class Lounge {
       );
       if (!validLabel(name)) return;
       if ((data[pos + 2] & 2) != 0) issues.add(id);
+      if (id == own) remoteLimited = (data[pos + 2] & 4) != 0;
       next.add((id: id, name: name, muted: (data[pos + 2] & 1) != 0));
       pos = end;
     }
@@ -754,7 +836,11 @@ class Lounge {
     if (myId != 0 && own != myId) return;
     peer.lastSeen = _clock.elapsedMilliseconds;
     myId = own;
-    if (!listEquals(next, members) || !setEquals(unstable, issues)) {
+    if (!listEquals(next, members) ||
+        !setEquals(unstable, issues) ||
+        remoteLimited != _remoteLimited) {
+      _remoteLimited = remoteLimited;
+      _ignored.removeWhere((id) => !next.any((m) => m.id == id));
       unstable = issues;
       members = next;
       _onChanged();
@@ -780,8 +866,14 @@ class Lounge {
   }
 
   void _broadcast(List<int> data, {Endpoint? except}) {
+    final sender = host && data.first == _audio
+        ? (data[1] << 8) | data[2]
+        : null;
     for (final entry in _peers.entries) {
-      if (data.first == _audio && unstable.contains(entry.value.member?.id)) {
+      if (sender != null &&
+          (unstable.contains(entry.value.member?.id) ||
+              entry.value.paused ||
+              entry.value.ignored.contains(sender))) {
         continue;
       }
       if (entry.key != except && (!host || entry.value.member != null)) {
@@ -805,7 +897,14 @@ class Lounge {
   void _drop(Endpoint from) {
     _pending.remove(from);
     final peer = _peers.remove(from);
-    unstable.remove(peer?.member?.id);
+    final id = peer?.member?.id;
+    if (id != null) {
+      unstable.remove(id);
+      _ignored.remove(id);
+      for (final other in _peers.values) {
+        other.ignored.remove(id);
+      }
+    }
     peer?.link.dispose();
   }
 
@@ -819,6 +918,14 @@ class Lounge {
       for (final key in _peers.keys.toList()) {
         final peer = _peers[key]!;
         final elapsed = now - peer.lastSeen;
+        if (peer.member != null && peer.quality.sample(elapsed)) changed = true;
+        // Preferences are a short lease. A lost unmute must self-heal.
+        if (now - peer.preferencesAt >= 9000 &&
+            (peer.paused || peer.ignored.isNotEmpty || peer.requestedLow)) {
+          peer.paused = peer.requestedLow = false;
+          peer.ignored.clear();
+          changed = true;
+        }
         if (elapsed >= (peer.member == null ? 10000 : _expiry)) {
           _drop(key);
           changed = true;
@@ -836,6 +943,8 @@ class Lounge {
         _end(Failure.timeout);
         return;
       }
+      final adjusted = entry.value.quality.sample(elapsed);
+      if (adjusted) _onChanged();
       if (elapsed >= _gap) {
         if (unstable.add(0)) _onChanged();
         _writeRecord(entry.value, entry.key, [
@@ -844,6 +953,7 @@ class Lounge {
         ], type: _path);
       }
       _announce();
+      _sendPreferences(repeat: !adjusted);
     }
   }
 

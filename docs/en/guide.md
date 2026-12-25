@@ -2,6 +2,8 @@
 
 [Home](../../README.en.md) · [Português](../pt-BR/uso.md)
 
+This guide covers the [0.0.6 source](build.md). The published downloads below are still for 0.0.2.
+
 ## Install
 
 Download the file for your device from the [0.0.2 release page](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2).
@@ -15,7 +17,7 @@ To check a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`
 
 1. Select **Create Lounge**. Enter a room name and password or use the dice buttons. A nickname is optional.
 2. Keep the password somewhere safe before opening the room. **Copy password** appears when you use the generator. You cannot retrieve the password from inside the room.
-3. Select **Open Lounge**, then **Invite**. The QR code and text contain the same information. Send the password separately.
+3. Select **Open Lounge**, then **Invite**. The QR code and text contain the same information. Send the password separately for regular invites.
 
 | Where are the guests? | Option | What to share |
 | --- | --- | --- |
@@ -23,9 +25,15 @@ To check a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`
 | Another network, iPhone or iPad | **With IP** | An invite containing a host address the guests can reach. |
 | Same Wi-Fi, discovery failed | **With IP** | An invite with the host's local IP, if the network allows devices to communicate. |
 
+## One-time invites and room lock
+
+Open **Invite**, choose an address and enable **One-time invite**. Share the QR or text privately. Both grant the same single entry for up to ten minutes. The guest reviews the destination and joins without the shared password. Editing the destination or room name clears the credential.
+
+Generate a new invite for each guest. Closing the dialog keeps issued invites valid. Up to eight can be outstanding. The padlock blocks new entries and revokes all unused one-time invites. Unlocking enables the original password again. Existing participants can reconnect while locked.
+
 ## Join
 
-Select **Join**. Paste the invite in the room name field or select the QR scanner. Open a PNG or JPEG image, or use the camera on mobile. Review the room and address, enter the password, and select **Join Lounge**. Scanning a code only fills in the form.
+Select **Join**. Paste the invite in the room name field or select the QR scanner. Open a PNG or JPEG image, or use the camera on mobile. Review the room and address, enter the password if prompted, and select **Join Lounge**. Scanning a code only fills in the form.
 
 <img src="../screenshots/en/mobile.png" width="280" alt="Narrow room layout with microphone and volume controls">
 
@@ -36,6 +44,22 @@ Select **Join**. Paste the invite in the room name field or select the QR scanne
 - On desktops with a system tray, closing the window keeps the call running. Without a tray, closing the window quits the app. Android shows a notification during background calls.
 - **Leave** disconnects you. If you're hosting, **End Lounge** ends the call for everyone.
 
+## Voice controls
+
+Before joining, open settings and select **Test microphone**. Speak for two seconds to hear your voice locally using the selected devices and levels. The sample is discarded after playback.
+
+While muted, hold the voice button to speak for up to 60 seconds per press. Release to mute again. The headphones button stops both playback and capture. Resuming playback leaves the microphone muted. The tray icon shows the call state.
+
+On desktop, enable **Global shortcuts** in settings. Hold F8 to speak, use F9 to toggle your microphone and F10 to deafen. Registration lasts only for the call. On Wayland, confirm the bindings in the desktop portal. If registration fails, the app displays a notice and the shortcuts work in the foreground.
+
+## Automatic quality
+
+**Auto** switches the target for your voice between 16 and 24 kb/s as network conditions change. When you mute someone or pause playback, the app requests that the host stop sending those streams to you.
+
+## Reconnecting
+
+If the connection drops, leave the app open. It tries the same host for up to 30 seconds. Your previous microphone state applies when audio resumes. You can mute or leave while waiting. If the host closes the room or changes address, ask for a fresh invitation.
+
 ## Trouble connecting?
 
 **On the same network**, check local network permissions and try the host's local IP. Guest Wi-Fi networks may isolate devices.
@@ -45,21 +69,3 @@ Select **Join**. Paste the invite in the room name field or select the QR scanne
 If your ISP uses carrier-grade NAT and you have no reachable address, ask another participant to host. Generate a new invite if your IP changes.
 
 [Security and privacy](../../SECURITY.md#security-and-privacy) · [Networking and audio](architecture.md)
-
-## One-time invites and room lock since 0.0.5
-
-Open **Invite**, choose an address and enable **One-time invite**. Share the QR or text privately. Both grant the same single entry for up to ten minutes. The guest reviews the destination and joins without the shared password. Editing the destination or room name clears the credential.
-
-Generate a new invite for each guest. Closing the dialog keeps issued invites valid. Up to eight can be outstanding. The padlock blocks new entries and revokes all unused one-time invites. Unlocking enables the original password again. Existing participants can reconnect while locked.
-
-## Reconnecting since 0.0.4
-
-If the connection drops, leave the app open. It tries the same host for up to 30 seconds. Your previous microphone state applies when audio resumes. You can mute or leave while waiting. If the host closes the room or changes address, ask for a fresh invitation.
-
-## Voice controls since 0.0.3
-
-Before joining, open settings and select **Test microphone**. Speak for two seconds to hear your voice locally using the selected devices and levels. The sample is discarded after playback.
-
-While muted, hold the voice button to speak for up to 60 seconds per press. Release to mute again. The headphones button stops both playback and capture. Resuming playback leaves the microphone muted. The tray icon shows the call state.
-
-On desktop, enable **Global shortcuts** in settings. Hold F8 to speak, use F9 to toggle your microphone and F10 to deafen. Registration lasts only for the call. On Wayland, confirm the bindings in the desktop portal. If registration fails, the app displays a notice and the shortcuts work in the foreground.

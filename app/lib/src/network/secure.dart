@@ -175,7 +175,8 @@ class SecureLink {
     }
   }
 
-  Uint8List seal(List<int> plain) {
+  // Reserve optional space for the transport header in the same allocation.
+  Uint8List seal(List<int> plain, {int offset = 0}) {
     if (_out == 0x7fffffffffffffff) throw StateError('Nonce space exhausted');
     final nonce = ByteData(12)..setInt64(4, ++_out);
     final box = _aead.encryptSync(
@@ -183,9 +184,9 @@ class SecureLink {
       secretKey: _send,
       nonce: nonce.buffer.asUint8List(),
     );
-    final bytes = Uint8List(8 + plain.length + 16);
-    bytes.setRange(0, 8, box.nonce, 4);
-    bytes.setRange(8, 8 + plain.length, box.cipherText);
+    final bytes = Uint8List(offset + 8 + plain.length + 16);
+    bytes.setRange(offset, offset + 8, box.nonce, 4);
+    bytes.setRange(offset + 8, offset + 8 + plain.length, box.cipherText);
     bytes.setRange(bytes.length - 16, bytes.length, box.mac.bytes);
     return bytes;
   }

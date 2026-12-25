@@ -6,6 +6,8 @@ Talk with **up to eight people** while you play, study, or browse. One person ho
 
 **[Download v0.0.2](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2)** · [Linux x86_64](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Linux-x86_64.AppImage) · [Android](https://github.com/danielescada/LoungeTalk/releases/download/v0.0.2/LoungeTalk-0.0.2-Android-universal.apk)
 
+**Current source · 0.0.6** — The downloads above are for 0.0.2. [Build from source](docs/en/build.md) to use the new features.
+
 <picture>
   <source media="(max-width: 600px)" srcset="docs/screenshots/en/mobile.png">
   <img src="docs/screenshots/en/room.png" alt="Game night lounge with four participants, one muted microphone and individual volume controls" width="820">
@@ -14,14 +16,16 @@ Talk with **up to eight people** while you play, study, or browse. One person ho
 ## Start talking
 
 1. Choose **Create Lounge** and enter a name and password. Each dice button generates 32 random letters and digits. Save the password and select **Open Lounge**.
-2. Select **Invite**. Choose **Local, no IP** on the same network or **With IP** over the internet. Show the QR code or copy the text. Send the password separately.
-3. Guests select **Join**, scan the QR code or paste the invite, check the destination, and enter the password.
+2. Select **Invite**. Choose **Local, no IP** on the same network or **With IP** over the internet. Show the QR code or copy the text. Send the password separately or create a **one-time invite** valid for ten minutes.
+3. Guests select **Join**, scan the QR code or paste the invite, check the destination, and enter the password for regular invites.
 
 | Create a room | Invite friends |
 | --- | --- |
 | ![Room name, password and nickname fields](docs/screenshots/en/start.png) | ![Local QR code and copy invite button](docs/screenshots/en/invite.png) |
 
-Adjust each person's volume, mute someone just for yourself, or turn off your microphone. Choose from three voice quality settings, seven languages, and light, dark, or OLED themes. On desktop, you can keep the call running in the system tray.
+Adjust each voice or deafen. While muted, hold the voice button to speak. The host can lock the room. If your connection drops, the app tries to reconnect for up to 30 seconds.
+
+Choose from three fixed voice quality settings and **Auto**, seven languages, and light, dark or OLED themes. On desktop, use the system tray and optional F8, F9 and F10 shortcuts.
 
 ## Privacy
 

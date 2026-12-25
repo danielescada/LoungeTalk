@@ -195,7 +195,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                t([T.low, T.normal, T.high][q.index]),
+                                t([T.low, T.normal, T.high, T.auto][q.index]),
                                 style: context.palette.labelStyle.copyWith(
                                   color: q == current.quality
                                       ? context.palette.onAccent
@@ -203,13 +203,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
                                 ),
                               ),
                             ),
-                            Text(
-                              '${q.bitrate ~/ 1000} kb/s',
-                              style: context.palette.caption.copyWith(
-                                fontSize: 12,
-                                color: q == current.quality
-                                    ? context.palette.onAccent
-                                    : context.palette.secondary,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                q == Quality.adaptive
+                                    ? '16–24 kb/s'
+                                    : '${q.bitrate ~/ 1000} kb/s',
+                                style: context.palette.caption.copyWith(
+                                  fontSize: 12,
+                                  color: q == current.quality
+                                      ? context.palette.onAccent
+                                      : context.palette.secondary,
+                                ),
                               ),
                             ),
                           ],
@@ -266,7 +271,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           onPressed: () => showLicensePage(
             context: context,
             applicationName: 'LoungeTalk',
-            applicationVersion: '0.0.5 • AGPLv3',
+            applicationVersion: '0.0.6 • AGPLv3',
             applicationIcon: Image.asset('assets/brand.png', width: 50),
           ),
           child: Text('${t(T.license)} · AGPLv3'),

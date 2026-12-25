@@ -6,6 +6,7 @@ Use o LoungeTalk com pessoas de confiança. Esta é uma versão inicial e o prot
 
 - **Quem entra.** A senha é compartilhada. Ela permite entrar na sala, mas não comprova a identidade dos participantes. Use uma senha diferente a cada sessão. Se ela vazar, encerre a sala e crie outra.
 - **Quem ouve.** O áudio e os controles são cifrados entre cada convidado e o anfitrião. O anfitrião decifra e redistribui o áudio. Qualquer participante pode gravar a conversa fora do app.
+- **Volume e silêncio.** Desde a 0.0.6, o anfitrião recebe um pedido cifrado para interromper os fluxos que você silenciou. Ele pode saber quais vozes você silenciou ou se pausou todo o áudio. Ajustes de volume acima de zero ficam no seu aparelho.
 - **Quem vê o IP.** O anfitrião e cada convidado veem o endereço usado entre eles. Convites com IP expõem o endereço a quem receber o QR ou o texto. A descoberta local envia um pedido genérico pela rede. Horários e volume de tráfego podem ser observados.
 - **O que fica.** O app não grava áudio nem guarda senhas ou histórico. A sessão libera os recursos quando termina. Arquivos exportados, histórico da área de transferência e cópias temporárias do sistema podem permanecer. Não há garantia de apagamento forense da memória.
 
@@ -27,6 +28,7 @@ Use LoungeTalk with people you trust. This is an early release. The protocol has
 
 - **Access.** A shared password grants room access. It cannot verify anyone's identity. Use a fresh password for each session. If it leaks, close the room and create another one.
 - **Audio.** Voice and control data are encrypted between each guest and the host. The host decrypts and forwards audio. Any participant can record a call outside the app.
+- **Playback preferences.** Since 0.0.6, the host receives an encrypted request to stop forwarding muted streams. The host can tell which voices you muted or if you paused all playback. Positive volume levels remain local.
 - **Network visibility.** The host and each guest can see the address used between them. Direct invites expose the host address to anyone who reads the QR code or text. Local discovery broadcasts a generic request. Timing and traffic volume can be observed.
 - **Retention.** LoungeTalk does not record audio, save passwords, or maintain a call history. The session releases resources when it ends. Exported files, clipboard history, and temporary operating system copies may remain. Forensic erasure of memory is not guaranteed.
 

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
-import 'dart:collection';
 import 'dart:ffi';
 import 'dart:math';
 import 'dart:typed_data';
@@ -14,7 +13,8 @@ const frameSize = 480; // 20 ms, mono, 24 kHz
 enum Quality {
   low(16000),
   normal(24000),
-  high(40000);
+  high(40000),
+  adaptive(24000);
 
   const Quality(this.bitrate);
   final int bitrate;
@@ -76,10 +76,27 @@ DeviceNames listDevices() {
 }
 
 class Encoder {
-  Encoder(Quality quality) : _handle = n.encoder(quality.bitrate) {
-    if (_handle == nullptr) throw StateError('Opus encoder unavailable');
+  Encoder(Quality quality)
+    : _handle = n.encoder(quality.bitrate),
+      _bitrate = quality.bitrate {
+    if (_handle == nullptr) {
+      calloc.free(_packet);
+      throw StateError('Opus encoder unavailable');
+    }
   }
   final n.Handle _handle;
+  int _bitrate;
+  int get bitrate => _bitrate;
+
+  void tune(Quality quality, {required bool constrained}) {
+    final rate = quality == Quality.adaptive && constrained
+        ? Quality.low.bitrate
+        : quality.bitrate;
+    if (rate == _bitrate) return;
+    n.setBitrate(_handle, rate);
+    _bitrate = rate;
+  }
+
   final _packet = calloc<Uint8>(256);
 
   Uint8List? encode(n.Samples frame) {
@@ -95,20 +112,43 @@ class Encoder {
   }
 }
 
-/// Per-speaker reorder queue. Two frames of pre-roll absorb small network
-/// jitter. For short gaps ask Opus for packet loss concealment, then stop.
+/// Six reusable slots, ordered by frame number. Adjust startup delay only
+/// between bursts. Conceal at most two consecutive missing packets.
 /// Never play a burst of old audio after a stall or a long DTX gap.
 class VoiceTrack {
   final _decoder = n.decoder();
   final _packet = calloc<Uint8>(256);
+  late final _bytes = _packet.asTypedList(256);
   final _frame = calloc<Float>(frameSize);
-  final _pending = SplayTreeMap<int, Uint8List>();
+  static const _limit = 6;
+  final _numbers = Uint32List(_limit);
+  final _packets = List<Uint8List?>.filled(_limit, null);
+  int _length = 0, _delay = 2, _steady = 0;
+  int get preRoll => _delay;
+
+  Uint8List? _pop() {
+    if (_length == 0) return null;
+    final packet = _packets[0];
+    _length--;
+    for (var i = 0; i < _length; i++) {
+      _numbers[i] = _numbers[i + 1];
+      _packets[i] = _packets[i + 1];
+    }
+    _packets[_length] = null;
+    return packet;
+  }
+
+  void _late() {
+    _delay = min(3, _delay + 1);
+    _steady = 0;
+  }
+
   late final _samples = _frame.asTypedList(frameSize);
   int? _next;
   int _wait = 0, _missing = 0;
   double volume = 1;
-  int get buffered => _pending.length;
-  bool get playing => _next != null || _pending.isNotEmpty;
+  int get buffered => _length;
+  bool get playing => _next != null || _length > 0;
 
   void push(int number, Uint8List packet) {
     if (packet.isEmpty ||
@@ -117,17 +157,34 @@ class VoiceTrack {
         volume == 0) {
       return;
     }
-    if (_next != null && number < _next!) return;
-    if (_next != null && number - _next! > 8) reset();
-    _pending[number] = packet;
-    while (_pending.length > 6) {
-      _pending.remove(_pending.firstKey());
-      _next = _pending.firstKey();
+    if (_next != null && number < _next!) {
+      if (_next! - number < 5) _late();
+      return;
     }
+    if (_next != null && number - _next! > 8) reset();
+    var pos = _length;
+    while (pos > 0 && _numbers[pos - 1] > number) {
+      pos--;
+    }
+    if (pos > 0 && _numbers[pos - 1] == number) return;
+    if (_length == _limit) {
+      if (pos == 0) return;
+      _pop();
+      pos--;
+      _next = null;
+    }
+    for (var i = _length; i > pos; i--) {
+      _numbers[i] = _numbers[i - 1];
+      _packets[i] = _packets[i - 1];
+    }
+    _numbers[pos] = number;
+    _packets[pos] = packet;
+    _length++;
   }
 
   void reset() {
-    _pending.clear();
+    _packets.fillRange(0, _length, null);
+    _length = 0;
     _wait = 0;
     _missing = 0;
     _next = null;
@@ -135,14 +192,15 @@ class VoiceTrack {
 
   bool mix(Float32List dest) {
     if (_next == null) {
-      if (_pending.isEmpty || (_pending.length < 3 && _wait++ < 2)) {
+      if (_length == 0 || (_length <= _delay && _wait++ < _delay)) {
         return false;
       }
-      _next = _pending.firstKey();
+      _next = _numbers[0];
     }
-    final packet = _pending.remove(_next);
+    final packet = _length > 0 && _numbers[0] == _next ? _pop() : null;
     _next = _next! + 1;
     if (packet == null) {
+      if (_length > 0 && _missing == 0) _late();
       if (++_missing > 2) {
         _next = null;
         _wait = 0;
@@ -151,7 +209,11 @@ class VoiceTrack {
       }
     } else {
       _missing = 0;
-      _packet.asTypedList(packet.length).setAll(0, packet);
+      if (++_steady >= 150) {
+        _delay = max(1, _delay - 1);
+        _steady = 0;
+      }
+      _bytes.setRange(0, packet.length, packet);
     }
     if (n.decode(_decoder, _packet, packet?.length ?? 0, _frame) != frameSize) {
       return false;
@@ -194,7 +256,36 @@ class VoiceEngine {
   Timer? _pump;
   bool get listening => _output != nullptr;
   bool get recording => _input != nullptr;
-  bool _alone = true;
+  bool _alone = true, _constrained = false;
+  bool _visible = true;
+  void setVisible(bool visible) {
+    if (visible == _visible) return;
+    _visible = visible;
+    if (!visible) {
+      _lastActive.clear();
+      onActivity({});
+    } else if (recording) {
+      if (!encoding) n.discardInput(_input);
+      _wake();
+    }
+  }
+
+  bool get encoding => _encoder != null;
+  bool get polling => _pump != null;
+  int get decoderCount => _tracks.length;
+  void _updateEncoder() {
+    if (_alone || !recording || _options.gain == 0) {
+      _encoder?.dispose();
+      _encoder = null;
+      return;
+    }
+    if (_encoder == null) {
+      n.discardInput(_input);
+      _encoder = Encoder(_options.quality);
+      _wake();
+    }
+    _encoder!.tune(_options.quality, constrained: _constrained);
+  }
 
   n.Handle _open(int input, String requested) {
     if (_devices == nullptr) return nullptr;
@@ -210,12 +301,7 @@ class VoiceEngine {
     required bool muted,
     bool deaf = false,
   }) {
-    if (deaf) {
-      muted = true;
-      for (final track in _tracks.values) {
-        track.reset();
-      }
-    }
+    if (deaf) muted = true;
     if (_input != nullptr && (muted || _options.input != options.input)) {
       n.close(_input);
       _input = nullptr;
@@ -225,16 +311,21 @@ class VoiceEngine {
       _output = nullptr;
     }
     if (!deaf && _output == nullptr) _output = _open(0, options.output);
+    if (!listening && recording) {
+      n.close(_input);
+      _input = nullptr;
+    }
     if (!muted && _input == nullptr && listening) {
       _input = _open(1, options.input);
     }
-    if (_encoder != null &&
-        (_options.quality != options.quality || !recording)) {
-      _encoder!.dispose();
-      _encoder = null;
+    if (!listening || options.volume == 0) {
+      for (final track in _tracks.values) {
+        track.dispose();
+      }
+      _tracks.clear();
     }
-    if (recording) _encoder ??= Encoder(options.quality);
     _options = options;
+    _updateEncoder();
     _wake();
   }
 
@@ -242,9 +333,16 @@ class VoiceEngine {
     _pump ??= Timer.periodic(const Duration(milliseconds: 10), (_) => _tick());
   }
 
-  void roster(int local, Set<int> ids) {
+  void roster(
+    int local,
+    Set<int> ids, {
+    bool hasListeners = true,
+    bool constrained = false,
+  }) {
     myId = local;
-    _alone = ids.length < 2;
+    _alone = ids.length < 2 || !hasListeners;
+    _constrained = constrained;
+    _updateEncoder();
     _tracks.removeWhere((key, track) {
       if (ids.contains(key)) return false;
       track.dispose();
@@ -255,7 +353,7 @@ class VoiceEngine {
   }
 
   void receive(int id, int number, Uint8List packet) {
-    if (!listening || _volumes[id] == 0) return;
+    if (!listening || _options.volume == 0 || _volumes[id] == 0) return;
     final track = _tracks.putIfAbsent(
       id,
       () => VoiceTrack()..volume = _volumes[id] ?? 1,
@@ -269,28 +367,29 @@ class VoiceEngine {
     final track = _tracks[id];
     if (track == null) return;
     track.volume = volume;
-    if (volume == 0) track.reset();
+    if (volume == 0) _tracks.remove(id)?.dispose();
   }
 
   void _tick() {
     final now = _clock.elapsedMilliseconds;
     final count = _lastActive.length;
-    if (recording && n.read(_input, _frame) == 1) {
+    final capture = recording && (_visible || encoding);
+    if (capture && n.read(_input, _frame) == 1) {
       var power = 0.0;
       for (var i = 0; i < frameSize; i++) {
         final s = (_samples[i] * _options.gain).clamp(-1.0, 1.0);
         _samples[i] = s;
         power += s * s;
       }
-      if (power > 0.012) _lastActive[myId] = now;
-      if (!_alone) {
+      if (_visible && power > 0.012) _lastActive[myId] = now;
+      if (_encoder != null) {
         final encoded = _encoder!.encode(_frame);
         _index = (_index + 1) & 0xffffffff;
         if (encoded != null) onVoice(_index, encoded);
       }
     }
     final playing = listening && _tracks.values.any((track) => track.playing);
-    if (!playing && !recording && _lastActive.isEmpty) {
+    if (!playing && !capture && _lastActive.isEmpty) {
       _pump?.cancel();
       _pump = null;
       return;
@@ -298,13 +397,16 @@ class VoiceEngine {
     if (playing && n.queued(_output) < frameSize) {
       _samples.fillRange(0, frameSize, 0);
       for (final entry in _tracks.entries) {
-        if (entry.value.mix(_samples)) _lastActive[entry.key] = now;
+        if (entry.value.playing && entry.value.mix(_samples) && _visible) {
+          _lastActive[entry.key] = now;
+        }
       }
       for (var i = 0; i < frameSize; i++) {
         _samples[i] = max(-1.0, min(1.0, _samples[i] * _options.volume));
       }
       n.write(_output, _frame);
     }
+    if (!_visible || (count == 0 && _lastActive.isEmpty)) return;
     final newSpeaker = _lastActive.length != count;
     _lastActive.removeWhere((id, time) => now - time > 350);
     if (newSpeaker || count != _lastActive.length) {

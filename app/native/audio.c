@@ -134,10 +134,23 @@ API int lt_read(Stream *s, float *frame) {
     return 1;
 }
 
+// Consumer only. Discard samples captured while nobody could hear us.
+API void lt_discard_input(Stream *s) {
+    if (s->input) {
+        ma_uint32 n = ma_pcm_rb_available_read(&s->ring);
+        if (n) ma_pcm_rb_seek_read(&s->ring, n);
+    }
+}
+
 API int lt_queued(Stream *s) { return ma_pcm_rb_available_read(&s->ring); }
 API void lt_write(Stream *s, float *frame) { move_pcm(&s->ring, 1, frame, FRAME); }
 
-API OpusEncoder *lt_encoder(int bitrate) {
+typedef struct {
+    OpusEncoder *opus;
+    unsigned int quiet;
+} Encoder;
+
+API Encoder *lt_encoder(int bitrate) {
     int error;
     OpusEncoder *e = opus_encoder_create(RATE, 1, OPUS_APPLICATION_VOIP, &error);
     if (!e) return NULL;
@@ -145,11 +158,41 @@ API OpusEncoder *lt_encoder(int bitrate) {
     opus_encoder_ctl(e, OPUS_SET_COMPLEXITY(5));
     opus_encoder_ctl(e, OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE));
     opus_encoder_ctl(e, OPUS_SET_DTX(1));
-    return e;
+    Encoder *encoder = calloc(1, sizeof *encoder);
+    if (!encoder) { opus_encoder_destroy(e); return NULL; }
+    encoder->opus = e;
+    return encoder;
 }
-API void lt_encoder_free(OpusEncoder *e) { opus_encoder_destroy(e); }
-API int lt_encode(OpusEncoder *e, float *frame, unsigned char *data) {
-    return opus_encode_float(e, frame, FRAME, data, 256);
+
+API void lt_encoder_free(Encoder *e) {
+    opus_encoder_destroy(e->opus);
+    free(e);
+}
+
+API void lt_bitrate(Encoder *e, int bitrate) {
+    opus_encoder_ctl(e->opus, OPUS_SET_BITRATE(bitrate));
+}
+
+API int lt_encode(Encoder *e, float *frame, unsigned char *data) {
+    // Preserve a 160 ms tail and let Opus handle ordinary background noise.
+    // Only bypass the codec when every sample is below about -78 dBFS.
+    unsigned int i;
+    for (i = 0; i < FRAME; i++) {
+        if (frame[i] > 0.000125f || frame[i] < -0.000125f) break;
+    }
+    if (i == FRAME) {
+        if (e->quiet >= 8) {
+            if (e->quiet == 8) {
+                opus_encoder_ctl(e->opus, OPUS_RESET_STATE);
+                e->quiet++;
+            }
+            return 0;
+        }
+        e->quiet++;
+    } else {
+        e->quiet = 0;
+    }
+    return opus_encode_float(e->opus, frame, FRAME, data, 256);
 }
 
 API OpusDecoder *lt_decoder(void) {

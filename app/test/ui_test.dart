@@ -38,6 +38,26 @@ class _JoinRecorder extends Session {
   }
 }
 
+class _TicketIssuer extends Session {
+  _TicketIssuer() : super(virtual: true) {
+    host = true;
+    title = 'Varanda';
+    members = [(id: 0, name: 'Host', muted: true)];
+  }
+
+  @override
+  Future<Ticket?> issueTicket() async {
+    final ticket = Ticket.generate();
+    tickets = {ticket.id};
+    return ticket;
+  }
+
+  void consume() {
+    tickets = {};
+    notifyListeners();
+  }
+}
+
 Future<void> loadFonts() async {
   for (final (family, path) in [
     ('Manrope', 'assets/fonts/Manrope.ttf'),
@@ -151,6 +171,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey(T.password)), findsOneWidget);
   });
+  testWidgets('hold cancellation and deafen keep the microphone off', (
+    tester,
+  ) async {
+    final s = room()..muted = true;
+    addTearDown(s.dispose);
+    await mount(tester, s, const Size(360, 800));
+    final hold = find.byTooltip(T.hold.pt);
+    await tester.ensureVisible(hold);
+    await tester.pumpAndSettle();
+    final touch = await tester.startGesture(tester.getCenter(hold));
+    await tester.pump();
+    expect(s.holding, isTrue);
+    await touch.cancel();
+    await tester.pumpAndSettle();
+    expect(s.holding, isFalse);
+    await tester.tap(find.byTooltip(T.deafen.pt));
+    await tester.pumpAndSettle();
+    expect(s.deaf, isTrue);
+    expect(hold, findsNothing);
+    await tester.tap(find.byTooltip(T.undeafen.pt));
+    await tester.pumpAndSettle();
+    expect(s.muted, isTrue);
+    expect(hold, findsOneWidget);
+    s.hold('key', true);
+    await tester.pump(const Duration(seconds: 61));
+    expect(s.holding, isFalse);
+  });
+  testWidgets('used ticket disappears from the invite panel', (tester) async {
+    final s = _TicketIssuer();
+    addTearDown(s.dispose);
+    await mount(tester, s, const Size(390, 820));
+    await tester.tap(find.text(T.invite.pt));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(T.oneTime.pt));
+    await tester.pumpAndSettle();
+    String current() =>
+        (tester
+                    .widget<CustomPaint>(
+                      find.byKey(const ValueKey('invite-qr')),
+                    )
+                    .painter
+                as InvitePainter)
+            .value;
+    expect(Invite.parse(current()).ticket!.id, s.tickets.single);
+    s.consume();
+    await tester.pumpAndSettle();
+    expect(find.text(T.ticketEnded.pt), findsOneWidget);
+    expect(Invite.parse(current()).ticket, isNull);
+  });
+
   testWidgets('desktop form, validation, password visibility and language', (
     tester,
   ) async {

@@ -77,6 +77,7 @@ O formato é específico do LoungeTalk. Não há compatibilidade com clientes Di
 | 5 | Sala cheia |
 | 6–8 | Pedido de retomada, desafio e resposta de 16 bytes |
 | 9 | Convite indisponível na admissão |
+| 10 | Pausa, pedido de taxa reduzida e IDs de fluxos silenciados |
 
 O convidado em reconexão mantém o destino original e envia apenas controles. Se a origem UDP mudar, o anfitrião verifica o pedido cifrado com as chaves ativas das conexões instáveis. O novo endereço precisa responder a um desafio aleatório cifrado em até cinco segundos. Os contadores, a janela de recepção, a vaga e o identificador permanecem os mesmos. A lista usa o segundo bit do estado de cada pessoa para indicar instabilidade. A retomada não usa a senha nem redescobre o Lounge.
 
@@ -102,7 +103,11 @@ O miniaudio converte o dispositivo para mono, ponto flutuante, 24 kHz. O callbac
 
 A cada 10 ms, quando necessário, o isolate verifica os buffers. Ajusta o ganho, limita picos e usa Opus em modo de voz, complexidade 5 e taxa variável. Com uma só pessoa na sala, não codifica nem envia voz. O modo DTX permite suprimir os marcadores de silêncio de um byte. Silenciar o próprio microfone fecha a captura. Sem captura, áudio pendente ou indicadores ativos, o temporizador de áudio para e é reativado quando chega voz.
 
-Cada pessoa tem um decodificador e uma fila local de até seis pacotes. A espera inicial de até dois quadros absorve variações na entrega. Em pequenas falhas, o decodificador tenta compensar até dois quadros ausentes. Uma pausa maior encerra a sequência e reinicia a espera. O volume individual precede a soma das vozes, o volume geral e o limitador de pico. Silenciar alguém localmente descarta sua voz antes da decodificação, mas o tráfego recebido continua.
+Cada pessoa tem um decodificador e uma fila local de até seis pacotes. A espera inicial varia de um a três quadros conforme os atrasos observados. A fila usa seis posições reutilizáveis. Em pequenas falhas, o decodificador tenta compensar até dois quadros ausentes. Uma pausa maior encerra a sequência e reinicia a espera. O volume individual precede a soma das vozes, o volume geral e o limitador de pico. Silenciar alguém libera o decodificador e solicita ao anfitrião que suspenda o envio dessa voz para você. O pedido é cifrado, renovado a cada dois segundos e expira após nove segundos sem atualização. O filtro local funciona mesmo com um anfitrião antigo.
+
+O modo **Auto** inicia em 24 kb/s. A cada dois segundos, o app avalia as sequências autenticadas. Três ou mais lacunas em pelo menos 20 pacotes, com perda estimada de pelo menos 5%, ou 3,5 segundos sem controle reduzem o alvo para 16 kb/s. A recuperação exige cinco intervalos estáveis. O anfitrião indica perdas no sentido de envio do convidado na lista cifrada. Cada participante codifica a própria voz uma vez.
+
+A captura sem ouvintes dispensa o codificador. Na bandeja, a sinalização de fala para e o temporizador de áudio pode dormir quando não há voz a transmitir ou reproduzir. Antes de retomar a codificação, o app descarta as amostras antigas. Após oito quadros consecutivos abaixo de aproximadamente −78 dBFS, a ponte nativa pula a codificação até o próximo sinal. O Opus continua tratando o ruído ambiente comum.
 
 ## Medição de banda
 
@@ -110,9 +115,9 @@ O [teste de banda](../../app/test/bandwidth_test.dart) processa 500 quadros de r
 
 | Modo | Alvo do Opus | Ruído sintético | Silêncio após o ruído |
 | --- | ---: | ---: | ---: |
-| Econômica | 16 | 37,37 | 2,10 |
-| Equilibrada | 24 | 43,00 | 2,29 |
-| Alta | 40 | 58,41 | 2,82 |
+| Econômica | 16 | 37,37 | 0,53 |
+| Equilibrada | 24 | 43,00 | 0,59 |
+| Alta | 40 | 58,41 | 0,72 |
 
 Os números não representam uma chamada humana medida na internet. Não incluem controle, cabeçalhos de enlace, VPN ou perdas. Com IPv4, o custo adicional de cada pacote de voz é de 63 bytes além do Opus. A 50 pacotes por segundo, isso equivale a 25,2 kb/s. IPv6 usa mais 20 bytes de cabeçalho por pacote básico. O valor real depende da atividade de voz, do ambiente e da rede.
 

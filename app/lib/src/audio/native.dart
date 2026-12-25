@@ -19,6 +19,8 @@ external Handle open(Handle d, int input, int i);
 external void close(Handle stream);
 @Native<Int32 Function(Handle, Samples)>(symbol: 'lt_read', isLeaf: true)
 external int read(Handle stream, Samples data);
+@Native<Void Function(Handle)>(symbol: 'lt_discard_input', isLeaf: true)
+external void discardInput(Handle stream);
 @Native<Int32 Function(Handle)>(symbol: 'lt_queued', isLeaf: true)
 external int queued(Handle stream);
 @Native<Void Function(Handle, Samples)>(symbol: 'lt_write', isLeaf: true)
@@ -32,6 +34,9 @@ external void freeEncoder(Handle encoder);
   isLeaf: true,
 )
 external int encode(Handle encoder, Samples frame, Packet packet);
+@Native<Void Function(Handle, Int32)>(symbol: 'lt_bitrate')
+external void setBitrate(Handle encoder, int bitrate);
+
 @Native<Handle Function()>(symbol: 'lt_decoder')
 external Handle decoder();
 @Native<Void Function(Handle)>(symbol: 'lt_decoder_free')

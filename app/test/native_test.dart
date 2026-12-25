@@ -28,6 +28,8 @@ void main() {
       final frame = calloc<Float>(480);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(n.read(input, frame), 1);
+      n.discardInput(input);
+      expect(n.queued(input), lessThan(480));
       n.write(output, frame);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(n.queued(output), 0);

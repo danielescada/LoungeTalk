@@ -1,5 +1,6 @@
 import AVFoundation
 import Cocoa
+import FlutterMacOS
 import Carbon.HIToolbox
 
 private final class CallKeys {
@@ -55,7 +56,6 @@ private final class CallKeys {
   }
   deinit { clear() }
 }
-import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var callKeys: CallKeys?

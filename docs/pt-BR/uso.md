@@ -2,6 +2,8 @@
 
 [Início](../../README.md) · [English](../en/guide.md)
 
+Este guia descreve o [código 0.0.6](desenvolvimento.md). Os arquivos publicados abaixo ainda são da versão 0.0.2.
+
 ## Instalar
 
 Baixe o arquivo do seu sistema na [página da versão 0.0.2](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2).
@@ -15,7 +17,7 @@ Para conferir o download, compare o SHA-256 do arquivo com o valor em `SHA256SUM
 
 1. Em **Criar Lounge**, digite o nome e a senha ou clique nos ícones de dado. Escolha um apelido se quiser.
 2. Guarde a senha antes de abrir. O botão **Copiar senha** aparece quando você usa o gerador. O app não exibe a senha dentro da sala.
-3. Clique em **Abrir Lounge** e depois em **Convidar**. O QR e o convite em texto contêm os mesmos dados. Envie a senha à parte.
+3. Clique em **Abrir Lounge** e depois em **Convidar**. O QR e o convite em texto contêm os mesmos dados. Para convites comuns, envie a senha à parte.
 
 | Onde estão os convidados? | Opção | O que compartilhar |
 | --- | --- | --- |
@@ -23,18 +25,36 @@ Para conferir o download, compare o SHA-256 do arquivo com o valor em `SHA256SUM
 | Em outra rede, no iPhone ou no iPad | **Com IP** | O convite com um endereço do anfitrião acessível aos convidados. |
 | No mesmo Wi-Fi, mas a busca falhou | **Com IP** | O convite com o IP local do anfitrião, se a rede permitir comunicação entre aparelhos. |
 
+## Convites de uso único e bloqueio
+
+Em **Convidar**, escolha o endereço e ative **Convite de uso único**. Compartilhe o QR ou o texto em privado. Ambos valem para a mesma entrada por até dez minutos. Quem recebe confere o destino e entra sem a senha da sala. Se você editar o destino ou o nome, precisará colar ou ler o convite de novo.
+
+Para convidar outra pessoa, gere outro convite. Fechar o painel mantém a validade dos convites emitidos. Há um limite de oito pendentes. O cadeado na sala impede novas entradas e cancela todos os convites de uso único pendentes. Ao destrancar, a senha original volta a permitir entradas. A reconexão de quem já entrou continua disponível.
+
 ## Entrar
 
-Selecione **Entrar**. Cole o convite no campo do nome ou toque no leitor de QR. Você pode abrir uma imagem PNG ou JPEG ou usar a câmera no celular. Confira o nome e o endereço, digite a senha e clique em **Entrar no Lounge**. A leitura do QR apenas preenche o formulário.
+Selecione **Entrar**. Cole o convite no campo do nome ou toque no leitor de QR. Você pode abrir uma imagem PNG ou JPEG ou usar a câmera no celular. Confira o nome e o endereço, digite a senha se solicitado e clique em **Entrar no Lounge**. A leitura do QR apenas preenche o formulário.
 
 <img src="../screenshots/pt-BR/mobile.png" width="280" alt="Sala em tela estreita com controles de volume e microfone">
 
 ## Durante a conversa
 
 - **Silenciar** desliga o seu microfone. **Silenciar para mim** e o volume ao lado de cada pessoa afetam apenas o que você ouve.
-- Na engrenagem, selecione o microfone, a saída, os volumes e a qualidade da voz. Comece com **Equilibrada**. Se a conexão oscilar, experimente **Econômica**. Fones ajudam a reduzir o eco.
+- Na engrenagem, selecione o microfone, a saída, os volumes e a qualidade da voz. Comece com **Equilibrada**. Se a conexão oscilar, experimente **Auto**. A taxa da sua voz alterna entre 16 e 24 kb/s. Ao silenciar alguém ou pausar a escuta, seu app pede ao anfitrião que interrompa esses envios para você. Fones ajudam a reduzir o eco.
 - No desktop com bandeja disponível, fechar a janela mantém a sala ativa. Sem bandeja, fechar a janela encerra o app. No Android, uma notificação indica a chamada em segundo plano.
 - **Sair** desconecta você. Se você hospeda, **Encerrar Lounge** encerra a conversa para todos.
+
+## Controles de voz
+
+Antes de entrar, abra as configurações e escolha **Testar microfone**. Fale por dois segundos. O app reproduz a amostra localmente e descarta o áudio. O teste usa os dispositivos e volumes exibidos.
+
+Com o microfone desligado, segure o botão de voz para falar. Solte para voltar ao mudo. Cada pressão dura até 60 segundos. O botão de fones desliga a escuta e o microfone. Ao voltar a ouvir, o microfone continua desligado. O ícone da bandeja indica o estado da chamada.
+
+No desktop, ative **Atalhos globais** nas configurações. F8 permite falar enquanto pressionada, F9 alterna o microfone e F10 alterna a escuta. As teclas só são registradas durante a chamada. No Wayland, confirme os atalhos no portal do sistema. Se o registro falhar, o app avisa e os atalhos ficam disponíveis na janela.
+
+## Reconexão
+
+Se a conexão cair, mantenha o app aberto. Ele tenta o mesmo anfitrião por até 30 segundos. Seu microfone mantém o estado anterior quando o áudio volta. Você pode silenciar ou sair durante a espera. Se o anfitrião encerrar a sala ou mudar de endereço, peça um novo convite.
 
 ## Quando a conexão falhar
 
@@ -45,21 +65,3 @@ Selecione **Entrar**. Cole o convite no campo do nome ou toque no leitor de QR. 
 Se a operadora usar CGNAT e não houver um endereço acessível, outra pessoa pode hospedar. Se o endereço mudar, gere um novo convite.
 
 [Segurança e privacidade](../../SECURITY.md) · [Funcionamento da rede e do áudio](arquitetura.md)
-
-## Convites de uso único e bloqueio desde a 0.0.5
-
-Em **Convidar**, escolha o endereço e ative **Convite de uso único**. Compartilhe o QR ou o texto em privado. Ambos valem para a mesma entrada por até dez minutos. Quem recebe confere o destino e entra sem a senha da sala. Mudar o destino ou o nome no formulário cancela a credencial recebida.
-
-Para convidar outra pessoa, gere outro convite. Fechar o painel mantém a validade dos convites emitidos. Há um limite de oito pendentes. O cadeado na sala impede novas entradas e cancela todos os convites de uso único pendentes. Ao destrancar, a senha original volta a permitir entradas. A reconexão de quem já entrou continua disponível.
-
-## Reconexão desde a 0.0.4
-
-Se a conexão cair, mantenha o app aberto. Ele tenta o mesmo anfitrião por até 30 segundos. Seu microfone mantém o estado anterior quando o áudio volta. Você pode silenciar ou sair durante a espera. Se o anfitrião encerrar a sala ou mudar de endereço, peça um novo convite.
-
-## Controles de voz desde a 0.0.3
-
-Antes de entrar, abra as configurações e escolha **Testar microfone**. Fale por dois segundos. O app reproduz a amostra localmente e descarta o áudio. O teste usa os dispositivos e volumes exibidos.
-
-Com o microfone desligado, segure o botão de voz para falar. Solte para voltar ao mudo. Cada pressão dura até 60 segundos. O botão de fones desliga a escuta e o microfone. Ao voltar a ouvir, o microfone continua desligado. O ícone da bandeja indica o estado da chamada.
-
-No desktop, ative **Atalhos globais** nas configurações. F8 permite falar enquanto pressionada, F9 alterna o microfone e F10 alterna a escuta. As teclas só são registradas durante a chamada. No Wayland, confirme os atalhos no portal do sistema. Se o registro falhar, o app avisa e os atalhos ficam disponíveis na janela.
