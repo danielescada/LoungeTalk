@@ -6,9 +6,9 @@ Encrypted invites require [v0.0.7](build.md) or later on both devices. This vers
 
 ## Install
 
-Download the file for your device from the [0.0.6 release page](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.6).
+Download the file for your device from the [0.0.7 release page](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.7).
 
-- **Linux x86_64** — allow the AppImage to run as a program in its file properties, then open it. If FUSE cannot mount it, open a terminal in the download folder and run `./LoungeTalk-0.0.6-Linux-x86_64.AppImage --appimage-extract-and-run`.
+- **Linux x86_64** — allow the AppImage to run as a program in its file properties, then open it. If FUSE cannot mount it, open a terminal in the download folder and run `./LoungeTalk-0.0.7-Linux-x86_64.AppImage --appimage-extract-and-run`.
 - **Android 7 or later** — open the universal APK. This release uses the same signing key as the previous public release. You may need to uninstall development builds signed with a different key.
 
 To check a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt` on the release page. You can also [build from source](build.md).

@@ -6,9 +6,9 @@ Convites criptografados exigem a [v0.0.7](desenvolvimento.md) ou posterior nos d
 
 ## Instalar
 
-Baixe o arquivo do seu sistema na [página da versão 0.0.6](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.6).
+Baixe o arquivo do seu sistema na [página da versão 0.0.7](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.7).
 
-- **Linux x86_64** — permita a execução do AppImage nas propriedades do arquivo e abra-o. Se a montagem por FUSE falhar, abra um terminal na pasta do download e execute `./LoungeTalk-0.0.6-Linux-x86_64.AppImage --appimage-extract-and-run`.
+- **Linux x86_64** — permita a execução do AppImage nas propriedades do arquivo e abra-o. Se a montagem por FUSE falhar, abra um terminal na pasta do download e execute `./LoungeTalk-0.0.7-Linux-x86_64.AppImage --appimage-extract-and-run`.
 - **Android 7 ou posterior** — abra o APK universal. A versão pública anterior e esta têm a mesma assinatura. Uma cópia de desenvolvimento assinada com outra chave pode precisar ser desinstalada.
 
 Para conferir o download, compare o SHA-256 do arquivo com o valor em `SHA256SUMS.txt` na mesma página. Também há [instruções para compilar](desenvolvimento.md) o projeto.
