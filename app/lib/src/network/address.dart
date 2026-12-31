@@ -56,8 +56,6 @@ class Destination {
   String get address => ip.type == InternetAddressType.IPv6
       ? '[${ip.address}]:$port'
       : '${ip.address}:$port';
-  String invite(String room) =>
-      'lounge://$address/${Uri.encodeComponent(room)}';
 
   static final _endpoint = RegExp(
     r'^(?:\[([0-9a-fA-F:.]+)\]|([0-9.]+))(?::([0-9]{1,5}))?$',
@@ -96,11 +94,6 @@ class Destination {
       throw const FormatException();
     }
     return Destination(ip, port);
-  }
-
-  static (String, Destination) parseInvite(String value) {
-    final (room, authority) = splitInvite(value);
-    return (room, parse(authority));
   }
 
   static Future<List<Destination>> local() async {

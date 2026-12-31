@@ -191,6 +191,17 @@ class Session extends ChangeNotifier {
   bool locked = false;
   Set<String> tickets = {};
   Completer<Ticket?>? _pendingTicket;
+  InviteKey? _inviteKey;
+
+  String? invitation(Destination? destination, Ticket? ticket) {
+    if (!host ||
+        !active ||
+        locked ||
+        (ticket != null && !tickets.contains(ticket.id))) {
+      return null;
+    }
+    return _inviteKey?.seal(Invite(title, destination, ticket));
+  }
 
   void setVisible(bool value) => _worker?.send(value ? 'visible' : 'hidden');
 
@@ -280,6 +291,14 @@ class Session extends ChangeNotifier {
           !startMuted && !virtual && !await microphonePermission();
       if (_attempt != attempt) return;
       _wantMute = startMuted || _permissionDenied;
+      if (create) {
+        final key = await InviteKey.create(password);
+        if (_attempt != attempt) {
+          key.dispose();
+          return;
+        }
+        _inviteKey = key;
+      }
       final worker = await _launch(attempt);
       if (_attempt != attempt) return;
       worker?.send((
@@ -466,6 +485,8 @@ class Session extends ChangeNotifier {
   }
 
   void _clear() {
+    _inviteKey?.dispose();
+    _inviteKey = null;
     locked = false;
     tickets = {};
     _pendingTicket?.complete(null);

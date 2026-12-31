@@ -95,7 +95,7 @@ Future<bool> saveQr(InvitePainter painter) async {
 
 /// Only user-picked files, bounded before decoding. The Android and iOS
 /// document pickers may create a private temporary import copy.
-Future<Invite?> openQr() async {
+Future<InviteInput?> openQr() async {
   final file = await openFile(acceptedTypeGroups: [_images]);
   if (file == null) return null;
   try {
@@ -127,7 +127,7 @@ Future<Invite?> openQr() async {
   }
 }
 
-Future<Invite> readQrImage(Uint8List bytes) async {
+Future<InviteInput> readQrImage(Uint8List bytes) async {
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   try {
     final desc = await ui.ImageDescriptor.encoded(buffer);
@@ -153,7 +153,7 @@ Future<Invite> readQrImage(Uint8List bytes) async {
             4,
           );
           if (found == null) throw const FormatException();
-          return Invite.parse(found);
+          return InviteInput.parse(found);
         } finally {
           img.dispose();
         }
@@ -207,16 +207,31 @@ Future<String?> decodeFrame(
     width,
     height,
   );
-  try {
-    final text = zx.QRCodeReader()
-        .decode(zx.BinaryBitmap(zx.HybridBinarizer(source)))
-        .text;
-    return text.length <= maxInviteLength ? text : null;
-  } on zx.ReaderException {
-    return null;
-  } on FormatException {
-    return null;
-  } on RangeError {
-    return null;
+  final bitmap = zx.BinaryBitmap(zx.HybridBinarizer(source));
+  // On dense, axis-aligned exports the detector can mistake data modules
+  // for alignment marks. Sample a square code directly first, then use
+  // normal perspective detection for photos, rotated codes and screenshots.
+  for (final mode in [
+    if (width == height) _QrMode.square,
+    _QrMode.photo,
+    _QrMode.reversed,
+  ]) {
+    try {
+      final hints = zx.DecodeHints();
+      if (mode == _QrMode.square) hints.put(zx.DecodeHintType.pureBarcode);
+      // Change the detector's scan order without converting the frame again.
+      if (mode == _QrMode.reversed) bitmap.getBlackMatrix().rotate180();
+      final text = zx.QRCodeReader().decode(bitmap, hints: hints).text;
+      return text.length <= maxInviteLength ? text : null;
+    } on zx.ReaderException {
+      continue;
+    } on FormatException {
+      continue;
+    } on RangeError {
+      continue;
+    }
   }
+  return null;
 });
+
+enum _QrMode { square, photo, reversed }

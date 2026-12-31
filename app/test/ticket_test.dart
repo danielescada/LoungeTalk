@@ -29,6 +29,25 @@ Future<Lounge> connect({int? port, Ticket? ticket, String? password}) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'largest Unicode room and full IPv6 address fit one passwordless QR',
+    () async {
+      final key = await InviteKey.create(_password);
+      addTearDown(key.dispose);
+      final ticket = Ticket.generate();
+      final dest = Destination.parse(
+        '[2001:db8:abcd:1234:5678:9abc:def0:1234]:65535',
+      );
+      final room = '🫐' * 24;
+      final text = key.seal(Invite(room, dest, ticket));
+      expect(text.length, lessThanOrEqualTo(maxInviteLength));
+      final decoded =
+          await readQrImage(await InvitePainter(text).png()) as Invite;
+      expect(decoded.room, room);
+      expect(decoded.ticket!.secret, ticket.secret);
+      expect(decoded.destination!.address, dest.address);
+    },
+  );
   test('deadline is checked on use even between sweeps', () async {
     final host = await connect();
     final ticket = await host.issueTicket(
@@ -46,18 +65,33 @@ void main() {
   test(
     'one-time text and PNG encode the same credential and endpoint',
     () async {
+      final key = await InviteKey.create(_password);
+      addTearDown(key.dispose);
       final ticket = Ticket.generate();
       for (final target in [null, Destination.parse('[2001:db8::1]:42850')]) {
         final invite = Invite(_room, target, ticket);
-        final png = await InvitePainter(invite.text).png();
-        final scanned = await readQrImage(png);
-        expect(scanned.text, invite.text);
+        final text = key.seal(invite);
+        final png = await InvitePainter(text).png();
+        final scanned = await readQrImage(png) as Invite;
+        final pasted = InviteInput.parse(text) as Invite;
+        expect(text, startsWith('lounge://t1/'));
+        expect(text, isNot(key.seal(invite)));
+        expect(scanned.room, _room);
+        expect(pasted.ticket!.fragment, scanned.ticket!.fragment);
+        for (final value in [
+          _room,
+          ticket.id,
+          ticket.secret,
+          '2001:db8',
+          _password,
+        ]) {
+          expect(text, isNot(contains(value)));
+        }
         expect(scanned.ticket!.secret, ticket.secret);
         expect(scanned.destination?.address, target?.address);
-        expect(invite.text, isNot(contains(_password)));
         for (final suffix in ['#', '#once=x', '?token=1', '/', 'a']) {
           expect(
-            () => Invite.parse('${invite.text}$suffix'),
+            () => InviteInput.parse('$text$suffix'),
             throwsFormatException,
           );
         }

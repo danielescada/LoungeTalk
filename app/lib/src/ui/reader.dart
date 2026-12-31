@@ -123,7 +123,7 @@ class _InviteReaderState extends State<InviteReader>
         frame.format.group == ImageFormatGroup.bgra8888 ? 4 : 1,
       );
       if (text == null || !mounted || generation != _generation) return;
-      final invite = Invite.parse(text);
+      final invite = InviteInput.parse(text);
       await _stop();
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, invite);

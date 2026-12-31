@@ -16,6 +16,8 @@ import 'package:lounge_talk/src/ui/dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _key = ValueKey('gallery');
+const _pass = 'a private invitation';
+late final InviteKey _inviteKey;
 
 // Capture exactly what the form hands to the worker, without opening a socket
 // or requesting access to the microphone during a widget test.
@@ -34,6 +36,7 @@ class _JoinRecorder extends Session {
     Ticket? ticket,
   }) async {
     expect(create, isFalse);
+    if (ticket != null) expect(password, isEmpty);
     joins.add(Invite(room, destination, ticket));
   }
 }
@@ -44,6 +47,10 @@ class _TicketIssuer extends Session {
     title = 'Varanda';
     members = [(id: 0, name: 'Host', muted: true)];
   }
+
+  @override
+  String invitation(Destination? destination, Ticket? ticket) =>
+      _inviteKey.seal(Invite(title, destination, ticket));
 
   @override
   Future<Ticket?> issueTicket() async {
@@ -104,7 +111,7 @@ Future<void> capture(WidgetTester tester, String name) async {
   });
 }
 
-Session room() => Session(virtual: true)
+Session room() => _TicketIssuer()
   ..host = true
   ..title = 'Noite de jogos'
   ..me = 0
@@ -120,6 +127,8 @@ Session room() => Session(virtual: true)
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadFonts);
+  setUpAll(() async => _inviteKey = await InviteKey.create(_pass));
+  tearDownAll(() => _inviteKey.dispose());
   for (final lang in languages.keys) {
     testWidgets('entry and settings in $lang fit a narrow window', (
       tester,
@@ -146,6 +155,83 @@ void main() {
       expect(s.options.quality.bitrate, 40000);
     });
   }
+  testWidgets('locked text and QR require local unlock and a separate join', (
+    tester,
+  ) async {
+    final s = _JoinRecorder();
+    addTearDown(s.dispose);
+    await mount(tester, s, const Size(360, 800));
+    await tester.tap(find.text(T.join.pt));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey(T.nameOrLink));
+    final password = find.byKey(const ValueKey(T.password));
+    final ip = find.byKey(const ValueKey('ip'));
+    final address = Destination.parse('[2001:db8::5]:45231');
+    final text = _inviteKey.seal(Invite('Café', address));
+    await tester.enterText(field, text);
+    await tester.pumpAndSettle();
+    expect(find.text(T.encryptedInvite.pt), findsOneWidget);
+    expect(find.text('Café'), findsNothing);
+    expect(ip, findsNothing);
+
+    Future<void> open(String pass) async {
+      await tester.enterText(password, pass);
+      final action = find.text(T.openInvite.pt);
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pump();
+      // Argon2 runs on a real isolate, outside the test clock.
+      for (
+        var i = 0;
+        i < 200 && find.text(T.openingInvite.pt).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await open('wrong password');
+    expect(find.text(T.badInvite.pt), findsOneWidget);
+    expect(find.text('Café'), findsNothing);
+    expect(s.joins, isEmpty);
+    await open(_pass);
+    expect(find.text('Café'), findsOneWidget);
+    expect(s.joins, isEmpty);
+    expect(find.text(address.address), findsNothing);
+    await tester.tap(find.text(T.address.pt));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(ip).controller!.text, address.address);
+    await tester.tap(find.text(T.address.pt).first);
+    await tester.pumpAndSettle();
+    expect(ip, findsNothing);
+    final join = find.text(T.enter.pt);
+    await tester.ensureVisible(join);
+    await tester.tap(join);
+    expect(s.joins.single.destination!.address, address.address);
+
+    final scanned = await tester.runAsync(
+      () async => readQrImage(
+        await InvitePainter(_inviteKey.seal(const Invite('LAN'))).png(),
+      ),
+    );
+    await tester.tap(find.byTooltip(T.readQr.pt));
+    await tester.pumpAndSettle();
+    Navigator.pop(tester.element(find.byType(InviteReader)), scanned);
+    await tester.pumpAndSettle();
+    await open(_pass);
+    expect(s.joins, hasLength(1));
+    expect(find.text('LAN'), findsOneWidget);
+    await tester.ensureVisible(join);
+    await tester.tap(join);
+    expect(s.joins.last.destination, isNull);
+    expect(s.joins.last.room, 'LAN');
+  });
+
   testWidgets('one-time paste needs confirmation, editing clears credential', (
     tester,
   ) async {
@@ -160,16 +246,23 @@ void main() {
       Ticket.generate(),
     );
     final field = find.byKey(const ValueKey(T.nameOrLink));
-    await tester.enterText(field, invite.text);
+    await tester.enterText(field, _inviteKey.seal(invite));
     await tester.pumpAndSettle();
     expect(find.text(T.ticketReady.pt), findsOneWidget);
     expect(find.byKey(const ValueKey(T.password)), findsNothing);
     expect(s.joins, isEmpty);
     await tester.tap(find.text(T.enter.pt));
-    expect(s.joins.single.text, invite.text);
+    expect(s.joins.single.ticket!.fragment, invite.ticket!.fragment);
+    expect(s.joins.single.destination!.address, invite.destination!.address);
     await tester.enterText(field, 'Different');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey(T.password)), findsOneWidget);
+    final ip = tester.widget<TextField>(find.byKey(const ValueKey('ip')));
+    expect(ip.controller!.text, isEmpty);
+    await tester.tap(find.text(T.enter.pt));
+    await tester.pumpAndSettle();
+    expect(find.text(T.invalidIP.pt), findsOneWidget);
+    expect(s.joins, hasLength(1));
   });
   testWidgets('hold cancellation and deafen keep the microphone off', (
     tester,
@@ -214,11 +307,14 @@ void main() {
                     .painter
                 as InvitePainter)
             .value;
-    expect(Invite.parse(current()).ticket!.id, s.tickets.single);
+    expect(
+      (InviteInput.parse(current()) as Invite).ticket!.id,
+      s.tickets.single,
+    );
     s.consume();
     await tester.pumpAndSettle();
     expect(find.text(T.ticketEnded.pt), findsOneWidget);
-    expect(Invite.parse(current()).ticket, isNull);
+    expect(InviteInput.parse(current()), isA<LockedInvite>());
   });
 
   testWidgets('desktop form, validation, password visibility and language', (
@@ -306,14 +402,14 @@ void main() {
       await tester.tap(find.byTooltip(T.readQr.pt));
       await tester.pumpAndSettle();
       final ctx = tester.element(find.byType(InviteReader));
-      Navigator.pop(ctx, Invite.parse(value));
+      Navigator.pop(ctx, InviteInput.parse(value));
       await tester.pumpAndSettle();
       expect(s.connecting, isFalse);
       expect(s.active, isFalse);
       final field = tester.widget<TextField>(
         find.byKey(const ValueKey(T.nameOrLink)),
       );
-      expect(field.controller!.text, Invite.parse(value).room);
+      expect(field.controller!.text, (InviteInput.parse(value) as Invite).room);
       final address = find.byKey(const ValueKey('ip'));
       if (value.contains('local')) {
         expect(address, findsNothing);
@@ -351,7 +447,7 @@ void main() {
           await tester.pumpAndSettle();
           Navigator.pop(
             tester.element(find.byType(InviteReader)),
-            Invite.parse(value),
+            InviteInput.parse(value),
           );
         } else {
           await tester.enterText(field, ' $value ');
@@ -360,7 +456,7 @@ void main() {
         expect(s.joins, hasLength(previous));
         expect(
           tester.widget<TextField>(field).controller!.text,
-          Invite.parse(value).room,
+          (InviteInput.parse(value) as Invite).room,
         );
         if (value == direct) {
           expect(
@@ -375,7 +471,9 @@ void main() {
         await tester.tap(enter);
         await tester.pumpAndSettle();
         expect(s.joins, hasLength(previous + 1));
-        expect(s.joins.last.text, value);
+        final parsed = InviteInput.parse(value) as Invite;
+        expect(s.joins.last.room, parsed.room);
+        expect(s.joins.last.destination?.address, parsed.destination?.address);
       }
     }
     for (final bad in [
@@ -416,7 +514,16 @@ void main() {
       );
       await tester.tap(find.text(T.invite.pt));
       await tester.pumpAndSettle();
-      for (final host in ['local', '192.0.2.1:48544', '[2001:db8::1]:42850']) {
+      for (final (host, once) in [
+        ('local', false),
+        ('192.0.2.1:48544', false),
+        ('[2001:db8::1]:42850', false),
+        ('[2001:db8::1]:42850', true),
+      ]) {
+        if (once) {
+          await tester.tap(find.text(T.oneTime.pt));
+          await tester.pumpAndSettle();
+        }
         if (host != 'local') {
           if (find.byType(TextField).evaluate().isEmpty) {
             await tester.tap(find.text(T.direct.pt));
@@ -428,7 +535,8 @@ void main() {
         clipboard = null;
         await tester.tap(find.text(T.copy.pt));
         await tester.pumpAndSettle();
-        expect(clipboard, 'lounge://$host/Noite%20de%20jogos');
+        expect(clipboard, startsWith(once ? 'lounge://t1/' : 'lounge://p1/'));
+        if (host != 'local') expect(clipboard, isNot(contains(host)));
         final canvas = find.byKey(const ValueKey('invite-qr'));
         final qr = tester.renderObject<RenderRepaintBoundary>(
           find
@@ -444,7 +552,21 @@ void main() {
             image.dispose();
           }
         });
-        expect(scanned?.text, clipboard);
+        final painter =
+            tester.widget<CustomPaint>(canvas).painter as InvitePainter;
+        expect(painter.value, clipboard);
+        if (once) {
+          final pasted = InviteInput.parse(clipboard!) as Invite;
+          expect((scanned as Invite).ticket!.fragment, pasted.ticket!.fragment);
+          expect(scanned.destination!.address, host);
+          expect(scanned.ticket!.id, s.tickets.single);
+          continue;
+        }
+        final decoded = await tester.runAsync(
+          () => (scanned as LockedInvite).unlock(_pass),
+        );
+        expect(decoded!.room, s.title);
+        expect(decoded.destination?.address ?? 'local', host);
       }
     },
   );
@@ -461,7 +583,10 @@ void main() {
       final qr = find.byKey(const ValueKey('invite-qr'));
       String text() =>
           (tester.widget<CustomPaint>(qr).painter as InvitePainter).value;
-      expect(text(), 'lounge://local/Noite%20de%20jogos');
+      final local = await tester.runAsync(
+        () => (InviteInput.parse(text()) as LockedInvite).unlock(_pass),
+      );
+      expect(local!.destination, isNull);
       await capture(tester, 'qr-${width.toInt()}');
       await tester.tap(find.text(T.direct.pt));
       await tester.pumpAndSettle();
@@ -469,14 +594,20 @@ void main() {
       expect(find.text(T.directQr.pt), findsOneWidget);
       await tester.enterText(find.byType(TextField), '192.0.2.43');
       await tester.pumpAndSettle();
-      expect(text(), 'lounge://192.0.2.43:42850/Noite%20de%20jogos');
+      final direct = await tester.runAsync(
+        () => (InviteInput.parse(text()) as LockedInvite).unlock(_pass),
+      );
+      expect(direct!.destination!.address, '192.0.2.43:42850');
       await tester.enterText(find.byType(TextField), 'example.com');
       await tester.pumpAndSettle();
       expect(qr, findsNothing);
       expect(find.text(T.invalidIP.pt), findsOneWidget);
       await tester.tap(find.text(T.noIP.pt));
       await tester.pumpAndSettle();
-      expect(text(), 'lounge://local/Noite%20de%20jogos');
+      final restored = await tester.runAsync(
+        () => (InviteInput.parse(text()) as LockedInvite).unlock(_pass),
+      );
+      expect(restored!.destination, isNull);
     });
   }
   for (final (width, height) in [(1120, 760), (360, 800)]) {

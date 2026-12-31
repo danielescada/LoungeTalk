@@ -15,7 +15,9 @@ Talk with **up to eight people** while you play, study, or browse. One person ho
 
 1. Choose **Create Lounge** and enter a name and password. Each dice button generates 32 random letters and digits. Save the password and select **Open Lounge**.
 2. Select **Invite**. Choose **Local, no IP** on the same network or **With IP** over the internet. Show the QR code or copy the text. Send the password separately or create a **one-time invite** valid for ten minutes.
-3. Guests select **Join**, scan the QR code or paste the invite, check the destination, and enter the password for regular invites.
+3. Guests select **Join** and scan the QR code or paste the invite. With a regular encrypted invite, enter the password and select **Open invite**. Review the room, then select **Join Lounge**.
+
+Encrypted invitations require [v0.0.7](docs/en/build.md) or later. One-time invites open without a password. Anyone with a copy can see the destination, so share them privately.
 
 | Create a room | Invite friends |
 | --- | --- |

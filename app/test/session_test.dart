@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lounge_talk/src/session.dart';
 import 'package:lounge_talk/src/audio/voice.dart';
 import 'package:lounge_talk/src/network/address.dart';
+import 'package:lounge_talk/src/network/invite.dart';
 import 'package:lounge_talk/src/network/lounge.dart';
+import 'package:lounge_talk/src/ui/qr.dart';
 
 Future<void> until(bool Function() ready) async {
   for (var i = 0; i < 500 && !ready(); i++) {
@@ -18,6 +20,59 @@ Future<void> until(bool Function() ready) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('live QR and copied ticket share one admission and the room key ends on exit', () async {
+    final host = Session(virtual: true), guest = Session(virtual: true);
+    addTearDown(host.dispose);
+    addTearDown(guest.dispose);
+    const password = 'Una sala tranquila';
+    final dest = Destination(InternetAddress.loopbackIPv4);
+    expect(host.invitation(dest, null), isNull);
+    await host.start(
+      room: 'Café',
+      name: 'Host',
+      password: password,
+      create: true,
+      startMuted: true,
+    );
+    await until(() => host.active);
+
+    Future<void> join(Invite invite) async {
+      await guest.start(
+        room: invite.room,
+        name: 'Guest',
+        password: invite.ticket == null ? password : '',
+        create: false,
+        startMuted: true,
+        ticket: invite.ticket,
+        destination: invite.destination,
+      );
+      await until(() => !guest.connecting);
+    }
+
+    final ticket = (await host.issueTicket())!;
+    final text = host.invitation(dest, ticket)!;
+    final png = await InvitePainter(text).png();
+    final scanned = await readQrImage(png) as Invite;
+    expect(host.tickets, contains(ticket.id));
+    await join(scanned);
+    expect(guest.active, isTrue);
+    await until(() => host.tickets.isEmpty);
+    expect(host.invitation(dest, ticket), isNull);
+    await guest.leave();
+    await until(() => host.members.length == 1);
+    await join(InviteInput.parse(text) as Invite);
+    expect(guest.error, Failure.ticket);
+    expect(host.members, hasLength(1));
+
+    final regular =
+        InviteInput.parse(host.invitation(dest, null)!) as LockedInvite;
+    await join(await regular.unlock(password));
+    expect(guest.active, isTrue);
+    await host.leave();
+    expect(host.invitation(dest, null), isNull);
+    await until(() => !guest.active);
+  });
   test(
     'two app workers connect, control devices, release and reopen the port',
     () async {

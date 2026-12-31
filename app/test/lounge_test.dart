@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lounge_talk/src/network/address.dart';
+import 'package:lounge_talk/src/network/invite.dart';
 import 'package:lounge_talk/src/network/lounge.dart';
 
 Future<void> waitFor(bool Function() done) async {
@@ -15,10 +16,11 @@ Future<void> waitFor(bool Function() done) async {
 void main() {
   test('IP-only invitations round trip UTF-8 and never resolve names', () {
     for (final address in ['192.168.1.101:4567', '[2001:db8::123]:42850']) {
-      final invite = Destination.parse(address).invite('Café com pão / 🔈');
-      final (room, dest) = Destination.parseInvite(invite);
-      expect(room, 'Café com pão / 🔈');
-      expect(dest.address, address);
+      final legacy =
+          'lounge://$address/${Uri.encodeComponent('Café com pão / 🔈')}';
+      final invite = InviteInput.parse(legacy) as Invite;
+      expect(invite.room, 'Café com pão / 🔈');
+      expect(invite.destination!.address, address);
     }
     for (final bad in [
       'example.com',

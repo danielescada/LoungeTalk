@@ -271,7 +271,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           onPressed: () => showLicensePage(
             context: context,
             applicationName: 'LoungeTalk',
-            applicationVersion: '0.0.6 • AGPLv3',
+            applicationVersion: '0.0.7 • AGPLv3',
             applicationIcon: Image.asset('assets/brand.png', width: 50),
           ),
           child: Text('${t(T.license)} · AGPLv3'),

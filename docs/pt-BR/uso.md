@@ -2,13 +2,13 @@
 
 [Início](../../README.md) · [English](../en/guide.md)
 
-Este guia descreve o [código 0.0.6](desenvolvimento.md). Os arquivos publicados abaixo ainda são da versão 0.0.2.
+Convites criptografados exigem a [v0.0.7](desenvolvimento.md) ou posterior nos dois aparelhos. Esta versão também lê convites antigos por QR e texto.
 
 ## Instalar
 
-Baixe o arquivo do seu sistema na [página da versão 0.0.2](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2).
+Baixe o arquivo do seu sistema na [página da versão 0.0.6](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.6).
 
-- **Linux x86_64** — permita a execução do AppImage nas propriedades do arquivo e abra-o. Se a montagem por FUSE falhar, abra um terminal na pasta do download e execute `./LoungeTalk-0.0.2-Linux-x86_64.AppImage --appimage-extract-and-run`.
+- **Linux x86_64** — permita a execução do AppImage nas propriedades do arquivo e abra-o. Se a montagem por FUSE falhar, abra um terminal na pasta do download e execute `./LoungeTalk-0.0.6-Linux-x86_64.AppImage --appimage-extract-and-run`.
 - **Android 7 ou posterior** — abra o APK universal. A versão pública anterior e esta têm a mesma assinatura. Uma cópia de desenvolvimento assinada com outra chave pode precisar ser desinstalada.
 
 Para conferir o download, compare o SHA-256 do arquivo com o valor em `SHA256SUMS.txt` na mesma página. Também há [instruções para compilar](desenvolvimento.md) o projeto.
@@ -17,7 +17,7 @@ Para conferir o download, compare o SHA-256 do arquivo com o valor em `SHA256SUM
 
 1. Em **Criar Lounge**, digite o nome e a senha ou clique nos ícones de dado. Escolha um apelido se quiser.
 2. Guarde a senha antes de abrir. O botão **Copiar senha** aparece quando você usa o gerador. O app não exibe a senha dentro da sala.
-3. Clique em **Abrir Lounge** e depois em **Convidar**. O QR e o convite em texto contêm os mesmos dados. Para convites comuns, envie a senha à parte.
+3. Clique em **Abrir Lounge** e depois em **Convidar**. O QR e o texto copiado contêm o mesmo convite criptografado. Use uma senha forte e exclusiva e envie-a à parte.
 
 | Onde estão os convidados? | Opção | O que compartilhar |
 | --- | --- | --- |
@@ -27,13 +27,15 @@ Para conferir o download, compare o SHA-256 do arquivo com o valor em `SHA256SUM
 
 ## Convites de uso único e bloqueio
 
-Em **Convidar**, escolha o endereço e ative **Convite de uso único**. Compartilhe o QR ou o texto em privado. Ambos valem para a mesma entrada por até dez minutos. Quem recebe confere o destino e entra sem a senha da sala. Se você editar o destino ou o nome, precisará colar ou ler o convite de novo.
+Em **Convidar**, escolha o endereço e ative **Convite de uso único**. Compartilhe em privado o QR ou o texto completo, inclusive o trecho após `#`. Quem tiver uma cópia poderá ver o destino. Ambos valem para a mesma entrada por até dez minutos. Quem recebe confere o destino e entra sem a senha da sala. Se você editar o destino ou o nome, precisará colar ou ler o convite de novo.
 
 Para convidar outra pessoa, gere outro convite. Fechar o painel mantém a validade dos convites emitidos. Há um limite de oito pendentes. O cadeado na sala impede novas entradas e cancela todos os convites de uso único pendentes. Ao destrancar, a senha original volta a permitir entradas. A reconexão de quem já entrou continua disponível.
 
 ## Entrar
 
-Selecione **Entrar**. Cole o convite no campo do nome ou toque no leitor de QR. Você pode abrir uma imagem PNG ou JPEG ou usar a câmera no celular. Confira o nome e o endereço, digite a senha se solicitado e clique em **Entrar no Lounge**. A leitura do QR apenas preenche o formulário.
+Selecione **Entrar**. Cole o convite no campo do nome ou toque no leitor de QR. Você pode abrir uma imagem PNG ou JPEG ou usar a câmera no celular. Para abrir um convite comum criptografado, digite a senha da sala e selecione **Abrir convite**. Em caso de erro, o app interrompe a operação antes de acessar a rede. Confira a senha e o convite e tente novamente.
+
+Convites de uso único abrem na hora. Confira a sala e, se o convite for direto, expanda **Endereço IP** para verificar o endereço e a porta. A conexão só começa ao selecionar **Entrar no Lounge**. Na rede local, você ainda pode digitar o nome e a senha da sala diretamente.
 
 <img src="../screenshots/pt-BR/mobile.png" width="280" alt="Sala em tela estreita com controles de volume e microfone">
 

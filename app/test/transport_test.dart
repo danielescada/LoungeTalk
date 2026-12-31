@@ -53,12 +53,15 @@ void main() {
       }
 
       final host = await connect('Test');
-      final text = Invite(
-        room,
-        Destination(InternetAddress.loopbackIPv4, host.port),
-      ).text;
+      final key = await InviteKey.create(password);
+      addTearDown(key.dispose);
+      final text = key.seal(
+        Invite(room, Destination(InternetAddress.loopbackIPv4, host.port)),
+      );
       expect(text, isNot(contains(password)));
-      final pasted = Invite.parse(text);
+      final pasted = await (InviteInput.parse(text) as LockedInvite).unlock(
+        password,
+      );
       await expectLater(
         connect('Wrong', invite: pasted, pass: 'wrong secret'),
         throwsA(Failure.password),
@@ -71,9 +74,11 @@ void main() {
         ip = InternetAddress.loopbackIPv4;
       }
       final png = await InvitePainter(
-        Invite(room, Destination(ip, host.port)).text,
+        key.seal(Invite(room, Destination(ip, host.port))),
       ).png();
-      final scanned = await readQrImage(png);
+      final scanned = await (await readQrImage(png) as LockedInvite).unlock(
+        password,
+      );
       expect(scanned.destination!.port, host.port);
       final b = await connect('B', invite: scanned);
       expect(host.members.length, 3);

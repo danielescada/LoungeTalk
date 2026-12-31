@@ -19,7 +19,18 @@ Cada chamada usa um isolate próprio. Ele controla os sockets, a autenticação,
 
 ## Convites e geração de credenciais
 
-O QR codifica exatamente o texto produzido por `Invite.text`. A leitura de imagem, a câmera e a colagem usam `Invite.parse`. A palavra reservada `local` seleciona a mesma descoberta de rede que o nome digitado. A troca de convite substitui o endereço anterior no formulário. A senha é digitada à parte.
+O QR codifica exatamente o texto copiado. A leitura de imagem, a câmera e a colagem usam `InviteInput.parse`. O convite comum é aberto localmente após digitar a senha e selecionar **Abrir convite**. O de uso único abre na hora. A conexão só começa ao selecionar **Entrar no Lounge**. O app continua lendo convites antigos com IP ou com a palavra reservada `local`, que seleciona a busca na rede local.
+
+### Convites criptografados (0.0.7)
+
+O conteúdo usa UTF-8 com campos separados por quebras de linha. O primeiro campo é `local` ou um endereço numérico com porta. O segundo é o nome da sala. Somente os convites de uso único incluem a credencial de entrada no terceiro campo. Nenhum campo admite quebras de linha. O texto usa base64url sem preenchimento e tem limite de 450 caracteres.
+
+- `lounge://p1/` antecede o sal e o conteúdo cifrado, codificados juntos. Uma vez por sala, o anfitrião deriva uma chave de 32 bytes a partir da senha em UTF-8 e de um sal aleatório independente de 16 bytes usando Argon2id (19 MiB, duas iterações e paralelismo um). O prefixo é dado associado do Argon2. A derivação usa um isolate separado. A sessão descarta a chave ao encerrar.
+- `lounge://t1/` antecede o conteúdo cifrado e codificado. O fragmento após `#` leva uma chave aleatória independente de 32 bytes. O convite completo permite ler o destino mesmo após a revogação da entrada.
+
+Ambos usam XChaCha20-Poly1305 com o prefixo exato como dado associado. O conteúdo cifrado reúne um nonce novo de 24 bytes, o texto cifrado e a etiqueta de 16 bytes. O app valida os campos autenticados antes de aceitar o destino. Convites inválidos nunca disparam a busca local. O protocolo UDP permanece igual. Veja os [testes de interoperabilidade e QR](../../app/test/invite_test.dart).
+
+### Destino e leitura do QR
 
 O endereço é validado antes de qualquer normalização de URI. A ausência de porta indica UDP 42850. Uma porta vazia, zero ou maior que 65535 invalida o convite. O nome é decodificado uma única vez. Recolher o editor de IP preserva o destino. Com um endereço explícito, o cliente aceita respostas apenas do IP e da porta indicados. Se o anfitrião não responder, a tentativa termina sem busca local automática, diretório distribuído ou retransmissor externo.
 
@@ -87,7 +98,7 @@ Nomes de sala aceitam até 96 bytes UTF-8 e apelidos até 64. A sessão não dis
 
 ## Admissão desde a 0.0.5
 
-O convite opcional acrescenta ao texto e ao QR um fragmento com seletor público e segredo aleatório de 32 caracteres. Apenas o seletor ocupa parte do preenchimento do pedido de descoberta. O segredo usa a mesma autenticação SRP do convite comum com um verificador independente. O anfitrião calcula esse verificador fora do processamento de áudio. O primeiro estado válido com vaga disponível consome o verificador antes de atribuir um ID, sem operação assíncrona entre esses passos. A validade é verificada também na admissão. Trancar remove os verificadores temporários e negociações incompletas. O verificador da sala permanece em memória até o encerramento.
+A credencial de uso único inclui um seletor público e um segredo aleatório de 32 caracteres. Apenas o seletor ocupa parte do preenchimento do pedido de descoberta. O segredo usa a mesma autenticação SRP do convite comum com um verificador independente. O anfitrião calcula esse verificador fora do processamento de áudio. O primeiro estado válido com vaga disponível consome o verificador antes de atribuir um ID, sem operação assíncrona entre esses passos. A validade é verificada também na admissão. Trancar remove os verificadores temporários e negociações incompletas. O verificador da sala permanece em memória até o encerramento.
 
 ## Proteções do protocolo
 

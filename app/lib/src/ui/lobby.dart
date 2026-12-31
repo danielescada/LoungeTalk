@@ -29,6 +29,8 @@ class _LobbyState extends State<Lobby> {
       Platform.isIOS && !const bool.fromEnvironment('IOS_BROADCAST');
   bool create = true, hidden = true, muted = false, advanced = _inviteOnly;
   bool _typingInvite = false;
+  LockedInvite? _locked;
+  bool _unlocking = false, _privateAddress = false;
   Ticket? _ticket;
   T? problem;
   bool generated = false, copied = false;
@@ -48,7 +50,7 @@ class _LobbyState extends State<Lobby> {
   }
 
   Future<void> _read() async {
-    final input = await showDialog<Invite>(
+    final input = await showDialog<InviteInput>(
       context: context,
       builder: (_) => const InviteReader(),
     );
@@ -58,22 +60,66 @@ class _LobbyState extends State<Lobby> {
 
   // Scanning and pasting replace the entire destination, even when switching
   // from a direct invitation to LAN discovery. Neither starts a connection.
-  void _applyInvite(Invite input) {
+  void _applyInvite(InviteInput input) {
     setState(() {
       _typingInvite = false;
+      session.error = null;
+      problem = null;
+      if (input is LockedInvite) {
+        _locked = input;
+        _ticket = null;
+        _room.clear();
+        _ip.clear();
+        _privateAddress = false;
+        advanced = _inviteOnly;
+        hidden = true;
+        return;
+      }
+      input as Invite;
+      _locked = null;
       _ticket = input.ticket;
       if (_ticket != null) _password.clear();
       _room.text = input.room;
       _room.selection = TextSelection.collapsed(offset: input.room.length);
       _ip.text = input.destination?.address ?? '';
-      advanced = input.destination != null || _inviteOnly;
-      session.error = null;
+      _privateAddress = input.encrypted && input.destination != null;
+      advanced = !_privateAddress && (input.destination != null || _inviteOnly);
       problem = input.destination == null && _inviteOnly ? T.needsIP : null;
     });
   }
 
+  Future<void> _unlock(LockedInvite invite) async {
+    if (_password.text.trim().length < 8) {
+      setState(() => problem = T.minimum);
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _unlocking = true);
+    try {
+      final opened = await invite.unlock(_password.text);
+      // Always let the guest review the room before starting a connection.
+      if (mounted && _locked == invite) _applyInvite(opened);
+    } on FormatException {
+      if (mounted && _locked == invite) setState(() => problem = T.badInvite);
+    } finally {
+      if (mounted) setState(() => _unlocking = false);
+    }
+  }
+
   void _editRoom(String value) {
-    if (_ticket != null) setState(() => _ticket = null);
+    if (_ticket != null || _locked != null || _privateAddress) {
+      setState(() {
+        _ticket = null;
+        _locked = null;
+        // A new room must not silently reuse a hidden invite destination.
+        if (_privateAddress) {
+          _ip.clear();
+          _privateAddress = false;
+          // Require an explicit address or closing the editor to use LAN.
+          advanced = true;
+        }
+      });
+    }
     final text = value.trim();
     if (!text.startsWith('lounge://')) {
       _typingInvite = false;
@@ -82,7 +128,7 @@ class _LobbyState extends State<Lobby> {
       _typingInvite = true;
     } else if (!_typingInvite) {
       try {
-        _applyInvite(Invite.parse(text));
+        _applyInvite(InviteInput.parse(text));
       } on FormatException {
         // Keep incomplete or malformed text editable. Check it on submit.
       }
@@ -106,14 +152,18 @@ class _LobbyState extends State<Lobby> {
   }
 
   void _submit() {
-    if (session.connecting) return;
+    if (session.connecting || _unlocking) return;
     setState(() => problem = null);
     final room = _room.text.trim();
     Destination? destination;
     if (!create) {
+      if (_locked case final invite?) {
+        _unlock(invite);
+        return;
+      }
       try {
         if (looksLikeInvite(room)) {
-          _applyInvite(Invite.parse(room));
+          _applyInvite(InviteInput.parse(room));
           return;
         }
         if (_inviteOnly && _ip.text.trim().isEmpty) {
@@ -158,7 +208,7 @@ class _LobbyState extends State<Lobby> {
   Widget build(BuildContext context) {
     final t = context.t;
     final narrow = widget.narrow;
-    final busy = session.connecting;
+    final busy = session.connecting || _unlocking;
     final error =
         problem ?? (session.error == null ? null : explain(session.error!));
     Widget tab(bool host, IconData icon, T label) {
@@ -177,9 +227,16 @@ class _LobbyState extends State<Lobby> {
                   : () {
                       if (selected) return;
                       setState(() {
-                        if (_ticket != null) {
+                        if (!create) {
                           _password.clear();
+                          generated = false;
+                          copied = false;
+                          _typingInvite = false;
                           _ticket = null;
+                          _locked = null;
+                          _privateAddress = false;
+                          _ip.clear();
+                          advanced = _inviteOnly;
                         }
                         create = host;
                         problem = null;
@@ -318,6 +375,18 @@ class _LobbyState extends State<Lobby> {
                               size: 20,
                             ),
                           ),
+                        if (controller == _room && _locked != null)
+                          IconButton(
+                            tooltip: t(T.cancel),
+                            onPressed: busy
+                                ? null
+                                : () => setState(() {
+                                    _locked = null;
+                                    _password.clear();
+                                    problem = null;
+                                  }),
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                          ),
                         if (create)
                           IconButton(
                             tooltip: t(secret ? T.rollPass : T.rollRoom),
@@ -373,13 +442,17 @@ class _LobbyState extends State<Lobby> {
             create ? T.lounge : T.nameOrLink,
             create
                 ? T.nameHint
+                : _locked != null
+                ? T.encryptedInvite
                 : _inviteOnly
                 ? T.nameOrLink
                 : T.paste,
-            Icons.meeting_room_outlined,
+            _locked == null
+                ? Icons.meeting_room_outlined
+                : Icons.lock_outline_rounded,
           ),
-          if (!create) ...[
-            if (!_inviteOnly)
+          if (!create && _locked == null) ...[
+            if (!_inviteOnly || _privateAddress)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -391,7 +464,9 @@ class _LobbyState extends State<Lobby> {
                       ? null
                       : () => setState(() => advanced = !advanced),
                   label: Text(
-                    !advanced && _ip.text.trim().isNotEmpty
+                    _privateAddress
+                        ? t(T.address)
+                        : !advanced && _ip.text.trim().isNotEmpty
                         ? _ip.text.trim()
                         : t(T.advanced),
                     overflow: TextOverflow.ellipsis,
@@ -429,7 +504,7 @@ class _LobbyState extends State<Lobby> {
                 ),
               ),
           ],
-          SizedBox(height: !create && !advanced ? 2 : 18),
+          SizedBox(height: !create && !advanced && _locked == null ? 2 : 18),
           if (_ticket != null)
             Row(
               children: [
@@ -496,7 +571,9 @@ class _LobbyState extends State<Lobby> {
                 Flexible(
                   child: Text(
                     t(
-                      busy
+                      _locked != null
+                          ? (_unlocking ? T.openingInvite : T.openInvite)
+                          : busy
                           ? (create ? T.creating : T.connecting)
                           : (create ? T.open : T.enter),
                     ),
@@ -514,7 +591,7 @@ class _LobbyState extends State<Lobby> {
               ],
             ),
           ),
-          if (busy)
+          if (session.connecting)
             TextButton(onPressed: session.leave, child: Text(t(T.cancel))),
         ],
       ),

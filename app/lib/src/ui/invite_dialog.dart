@@ -49,6 +49,14 @@ class _InviteDialogState extends State<InviteDialog> {
   InvitePainter? _painter;
 
   void _checkValidity() {
+    if (!widget.session.active || widget.session.locked) {
+      setState(() {
+        _text = null;
+        _ticket = null;
+        _painter = null;
+      });
+      return;
+    }
     if (_ticket == null || widget.session.tickets.contains(_ticket!.id)) return;
     setState(() {
       _ticket = null;
@@ -77,15 +85,12 @@ class _InviteDialogState extends State<InviteDialog> {
   void _refresh() {
     _notice = null;
     if (_busy) return;
-    if (!_direct) {
-      _text = Invite(widget.room, null, _ticket).text;
-    } else if (_ip.text.trim().isEmpty) {
-      _text = null;
-    } else {
+    _text = null;
+    if (!_direct || _ip.text.trim().isNotEmpty) {
       try {
-        _text = Invite(widget.room, Destination.parse(_ip.text), _ticket).text;
-      } catch (_) {
-        _text = null;
+        final destination = _direct ? Destination.parse(_ip.text) : null;
+        _text = widget.session.invitation(destination, _ticket);
+      } on FormatException {
         _notice = T.invalidIP;
       }
     }

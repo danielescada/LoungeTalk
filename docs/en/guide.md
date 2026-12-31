@@ -2,13 +2,13 @@
 
 [Home](../../README.en.md) · [Português](../pt-BR/uso.md)
 
-This guide covers the [0.0.6 source](build.md). The published downloads below are still for 0.0.2.
+Encrypted invites require [v0.0.7](build.md) or later on both devices. This version also reads older QR codes and text invites.
 
 ## Install
 
-Download the file for your device from the [0.0.2 release page](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.2).
+Download the file for your device from the [0.0.6 release page](https://github.com/danielescada/LoungeTalk/releases/tag/v0.0.6).
 
-- **Linux x86_64** — allow the AppImage to run as a program in its file properties, then open it. If FUSE cannot mount it, open a terminal in the download folder and run `./LoungeTalk-0.0.2-Linux-x86_64.AppImage --appimage-extract-and-run`.
+- **Linux x86_64** — allow the AppImage to run as a program in its file properties, then open it. If FUSE cannot mount it, open a terminal in the download folder and run `./LoungeTalk-0.0.6-Linux-x86_64.AppImage --appimage-extract-and-run`.
 - **Android 7 or later** — open the universal APK. This release uses the same signing key as the previous public release. You may need to uninstall development builds signed with a different key.
 
 To check a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt` on the release page. You can also [build from source](build.md).
@@ -17,7 +17,7 @@ To check a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`
 
 1. Select **Create Lounge**. Enter a room name and password or use the dice buttons. A nickname is optional.
 2. Keep the password somewhere safe before opening the room. **Copy password** appears when you use the generator. You cannot retrieve the password from inside the room.
-3. Select **Open Lounge**, then **Invite**. The QR code and text contain the same information. Send the password separately for regular invites.
+3. Select **Open Lounge**, then **Invite**. The QR code and copied text contain the same encrypted invite. Use a strong, unique password and send it separately.
 
 | Where are the guests? | Option | What to share |
 | --- | --- | --- |
@@ -27,13 +27,15 @@ To check a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`
 
 ## One-time invites and room lock
 
-Open **Invite**, choose an address and enable **One-time invite**. Share the QR or text privately. Both grant the same single entry for up to ten minutes. The guest reviews the destination and joins without the shared password. Editing the destination or room name clears the credential.
+Open **Invite**, choose an address and enable **One-time invite**. Share the QR or the complete text privately, including the part after `#`. Anyone with a copy can see the destination. Both formats grant the same single entry for up to ten minutes. The guest reviews the destination and joins without the shared password. Editing the destination or room name clears the credential.
 
 Generate a new invite for each guest. Closing the dialog keeps issued invites valid. Up to eight can be outstanding. The padlock blocks new entries and revokes all unused one-time invites. Unlocking enables the original password again. Existing participants can reconnect while locked.
 
 ## Join
 
-Select **Join**. Paste the invite in the room name field or select the QR scanner. Open a PNG or JPEG image, or use the camera on mobile. Review the room and address, enter the password if prompted, and select **Join Lounge**. Scanning a code only fills in the form.
+Select **Join**. Paste the invite in the room name field or select the QR scanner. Open a PNG or JPEG image, or use the camera on mobile. For a regular encrypted invite, enter the room password and select **Open invite**. If the password or invite is wrong, the app stops locally. Check both and try again.
+
+One-time invites open immediately. Review the room and, for a direct invite, expand **IP address** to check the host and port. Only **Join Lounge** starts a connection. On a local network you can still enter a room name and password directly.
 
 <img src="../screenshots/en/mobile.png" width="280" alt="Narrow room layout with microphone and volume controls">
 

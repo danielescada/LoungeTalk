@@ -43,9 +43,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('both LAN invite formats find the host by loopback broadcast', () async {
     final host = await start('Host', dual: true);
-    final text = const Invite('Private Table').text;
+    const password = 'really private phrase';
+    final key = await InviteKey.create(password);
+    addTearDown(key.dispose);
+    final text = key.seal(const Invite('Private Table'));
     final png = await InvitePainter(text).png();
-    for (final invite in [Invite.parse(text), await readQrImage(png)]) {
+    for (final input in [InviteInput.parse(text), await readQrImage(png)]) {
+      final invite = await (input as LockedInvite).unlock(password);
       expect(invite.destination, isNull);
       final guest = await start(
         'Guest ${host.members.length}',
@@ -71,8 +75,13 @@ void main() {
           attempts++;
         }
       });
-      final invite = Invite.parse(
-        Destination(ip, silent.port).invite('Private Table'),
+      final key = await InviteKey.create('really private phrase');
+      addTearDown(key.dispose);
+      final text = key.seal(
+        Invite('Private Table', Destination(ip, silent.port)),
+      );
+      final invite = await (InviteInput.parse(text) as LockedInvite).unlock(
+        'really private phrase',
       );
       await expectLater(
         start(

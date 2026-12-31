@@ -18,7 +18,9 @@ Each call uses a separate Dart isolate for networking and audio. When the host l
 
 ## Finding and joining a room
 
-The QR code contains the same text as the copied invite. A local invite carries the room name. The client sends a generic IPv4 broadcast and checks replies against the room credentials. A direct invite carries a numeric address and port. The client only accepts replies from that destination. A timeout never switches to local discovery.
+The QR code encodes exactly the copied text. Camera, image import and paste all use `InviteInput.parse`. A regular invite opens locally after **Open invite**. One-time invites open locally on receipt. Both require a separate **Join Lounge** action before any network traffic. Older numeric and local links are still accepted.
+
+A local invite carries the room name. The client sends a generic IPv4 broadcast and checks replies against the room credentials. A direct invite carries a numeric address and port. The client only accepts replies from that destination. A timeout never switches to local discovery.
 
 The host listens on UDP port 42850. The room name and password authenticate the session using SRP-6a. Each direction uses a separate key for ChaCha20-Poly1305. Control and audio packets carry sequence numbers to reject replays. See [security and privacy](../../SECURITY.md#security-and-privacy) for the trust model.
 
@@ -32,9 +34,18 @@ The host listens on UDP port 42850. The room name and password authenticate the 
 
 </details>
 
+## Encrypted invitations (0.0.7)
+
+The payload is UTF-8 with newline-separated fields. The first field is `local` or a numeric address with port. The second is the room name. Only one-time invites have a third field, the admission credential. Each field excludes newlines. Encoding uses unpadded base64url. Links are limited to 450 characters.
+
+- `lounge://p1/` precedes the encoded salt and encrypted payload. The host derives a 32-byte key once per room from the UTF-8 password and an independent random 16-byte salt using Argon2id (19 MiB, two passes, one lane). The prefix is Argon2 associated data. Derivation runs on a separate isolate. The session destroys its key on exit.
+- `lounge://t1/` precedes the encoded encrypted payload. The fragment after `#` carries an independent random 32-byte key. Keeping the entire link grants access to the destination even after the host has revoked admission.
+
+Both use XChaCha20-Poly1305 with the exact prefix as associated data. The encrypted payload consists of a fresh 24-byte nonce, ciphertext and a 16-byte tag. Parsing validates the authenticated fields before accepting a destination. Invalid envelopes never trigger discovery. The UDP protocol is unchanged. See the [interoperability and QR tests](../../app/test/invite_test.dart).
+
 ## Admission (0.0.5)
 
-An optional invitation fragment carries a public selector and a random 32-character secret. Only the selector appears in discovery padding. The guest uses the secret for the normal SRP exchange with a separate verifier. The host derives it outside the audio worker. The first authenticated status with a free slot consumes the verifier before assignment of a member ID, without an asynchronous gap. The deadline is rechecked at admission. Locking discards outstanding verifiers and incomplete handshakes. The shared room verifier stays in memory until the host closes the room.
+The single-use credential contains a public selector and a random 32-character secret. Only the selector appears in discovery padding. The guest uses the secret for the normal SRP exchange with a separate verifier. The host derives it outside the audio worker. The first authenticated status with a free slot consumes the verifier before assignment of a member ID, without an asynchronous gap. The deadline is rechecked at admission. Locking discards outstanding verifiers and incomplete handshakes. The shared room verifier stays in memory until the host closes the room.
 
 ## Short outages (0.0.4)
 
